@@ -1,0 +1,802 @@
+[
+  {
+    "file": "C051_[지영복] 2025 AIEDAP 충청권역 특화 수업 지도안 양식(대전글꽃초 지영복).pdf",
+    "sha256": "7a308fb503aed97da82cbe4ec1bba42dcfe32ff2a39c6f26bf294e0adcf95513",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 9
+  },
+  {
+    "file": "C052_[하승진] 2025 AIEDAP 충청권역 특화과제 수업 지도안(장연초_하승진).pdf",
+    "sha256": "f803c6584c05ec8c69385a40203a9621a34a65dcf65afcfe86466f501b62ed7e",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 1,
+    "chunks": 8
+  },
+  {
+    "file": "C053_2. 2025 AIEDAP 충청권역 특화과제 수업 지도안 (한미영).pdf",
+    "sha256": "4b5f92aa550f5f2a899209db13d6d54b6fed978f4d3515c48816f4dd3aec3985",
+    "status": "included",
+    "locations": 10,
+    "thinLocations": 1,
+    "chunks": 10
+  },
+  {
+    "file": "C054_[황난희] 2025 AIEDAP 충청권역 특화과제 수업 지도안(황난희)최종수정.pdf",
+    "sha256": "bff53d741da1c09fdca414f53d4ea3586bd89a081f2399ede2268a1ef38b71c9",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 1,
+    "chunks": 6
+  },
+  {
+    "file": "C057_(25.08.14.) 2025 AIEDAP 호남권역 현장 사례나눔회(삼례초, 소혜지).pdf",
+    "sha256": "a46b4d322c2ddb40e294f3fe8d83a43b3c014332efcb5cf2e62a6e37ce3aa4e3",
+    "status": "included",
+    "locations": 29,
+    "thinLocations": 27,
+    "chunks": 1
+  },
+  {
+    "file": "C061_(8회_10월) 2025 AIEDAP 호남권역 사례나눔회(큰별초 박동철).pdf",
+    "sha256": "10694b7454b040c9ba5147920169d130bf2b39764e1a8d0fafed0bf5b4af5448",
+    "status": "included",
+    "locations": 39,
+    "thinLocations": 36,
+    "chunks": 1
+  },
+  {
+    "file": "C065_(4회_6월) 2025 AIEDAP 호남권역 사례나눔회(송정서초 박주영).pdf",
+    "sha256": "ae9487ce02dc4402f0ae67ad6b5f71e3d5117b5e91091f91d74be1267e6b3bec",
+    "status": "included",
+    "locations": 17,
+    "thinLocations": 7,
+    "chunks": 2
+  },
+  {
+    "file": "C068_호남권역_강단희_AI융합수업실천보고서.pdf",
+    "sha256": "170fa78613a0255ce3364e9181f04c1287391bb055242ee9ddd6f79ee7a63f27",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 3
+  },
+  {
+    "file": "C073_호남권역_허가을_AI융합수업실천보고서.pdf",
+    "sha256": "25ce0d21090b6b925225f95aacd8690e623646d74b258d4c4fb34d605481f665",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C076_호남권역_최하영_AI융합수업실천보고서.pdf",
+    "sha256": "c30a55392949ba7dbee6151563d8bfdbacb631ab2418606b721b415dc82f68c5",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 4
+  },
+  {
+    "file": "C077_호남권역_최승규_AI융합수업실천보고서.pdf",
+    "sha256": "a36ba6fb26a188839e6724879ef899fa10c22058d0c53ca2fbd15205d3b88040",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C078_호남권역_최소연_AI융합수업실천보고서.pdf",
+    "sha256": "cfd5ac8cd0548444ab0bb85d9ccadc2d12875157a3bb04f90216f20d992f9107",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C084_호남권역_조화정_AI융합수업실천보고서.pdf",
+    "sha256": "c0790ae473b7ff3c536182bad8c91d58f7f174a2bb43793b4d5c2b579c54f886",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C085_호남권역_조은별_AI융합수업실천보고서.pdf",
+    "sha256": "daacf78d7206fcd2af56d0874f16f77db3abab136feae4e39c36c8e5e45f856e",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 3
+  },
+  {
+    "file": "C087_호남권역_조무현_AI융합수업실천보고서.pdf",
+    "sha256": "fd0dca24ad1094f18e30d892138b404aad1f454b21371a09f685f96ba5b0c783",
+    "status": "included",
+    "locations": 9,
+    "thinLocations": 2,
+    "chunks": 7
+  },
+  {
+    "file": "C088_호남권역_정현택_AI융합수업실천보고서.pdf",
+    "sha256": "e03b9cab7aea4568a266455342c74975c80f78b437bc0146128065940b3b15b3",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C090_호남권역_정태주_AI융합수업실천보고서.pdf",
+    "sha256": "de0f7cf117405b7ed4f686b70ada2bc78f43afb61e91fe8e50285b7f5d542af0",
+    "status": "included",
+    "locations": 8,
+    "thinLocations": 2,
+    "chunks": 6
+  },
+  {
+    "file": "C091_호남권역_정종현_AI융합수업실천보고서.pdf",
+    "sha256": "3160c1e71966706c09ec59e78de514902148117afd003c0fb73d296b3f0f5d08",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 1,
+    "chunks": 3
+  },
+  {
+    "file": "C092_호남권역_정윤_AI융합수업실천보고서.pdf",
+    "sha256": "ab7ec8ad5e9da228d3de21f521c5a270a99908f8d5e80d0dabb6f321c171f8ac",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 7
+  },
+  {
+    "file": "C093_호남권역_정원일_AI융합수업실천보고서.pdf",
+    "sha256": "7d03fd3c06bd96ca744b3da3d1a04356e614355b5ef7aca144434c01648a977e",
+    "status": "included",
+    "locations": 3,
+    "thinLocations": 0,
+    "chunks": 4
+  },
+  {
+    "file": "C096_호남권역_정다영_AI융합수업실천보고서.pdf",
+    "sha256": "c31788eb369773c33dee278be14343a030519f3d1f02b5394ffb3ff15004dce4",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 1,
+    "chunks": 5
+  },
+  {
+    "file": "C098_호남권역_장희운_AI융합수업실천보고서.pdf",
+    "sha256": "723aaeb6affb957b1737ebe20dae412e665e491eaa4eddb78e135952330730af",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C099_호남권역_장채연_AI융합수업실천보고서.pdf",
+    "sha256": "4b405564be359f9db35c9080d052055c6f448ccca4af976366359f773a0a1d65",
+    "status": "included",
+    "locations": 7,
+    "thinLocations": 0,
+    "chunks": 8
+  },
+  {
+    "file": "C102_호남권역_임동현_AI융합수업실천보고서.pdf",
+    "sha256": "e4b945f540c911ab0f01fef8dcc326c43e9d7562bc4cae476f5d195ea7e47c9d",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C103_호남권역_이형열_AI융합수업실천보고서.pdf",
+    "sha256": "e8570d26021b25bd3d3d3d49d348f85057c1e11256d80a689dbbd50846a10fa7",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C104_호남권역_이태훈_AI융합수업실천보고서.pdf",
+    "sha256": "69ab4e2512c132d51d12ab1510f2274ca169e9544130ac7732d6c94bfac875f8",
+    "status": "included",
+    "locations": 3,
+    "thinLocations": 0,
+    "chunks": 4
+  },
+  {
+    "file": "C105_호남권역_이청원_AI융합수업실천보고서.pdf",
+    "sha256": "dc81935050f76e40aac4ba40d60805e7ea30f00c9e3b90d6464ae642548cfdf0",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 4
+  },
+  {
+    "file": "C106_호남권역_이진아_AI융합수업실천보고서.pdf",
+    "sha256": "e7dbf04288d11195d39ab301534a93d3c89b1bff3568ceebff2bb37da3b7842a",
+    "status": "included",
+    "locations": 9,
+    "thinLocations": 1,
+    "chunks": 6
+  },
+  {
+    "file": "C108_호남권역_이재근_AI융합수업실천보고서.pdf",
+    "sha256": "855badd720f936e28b55360ceddda6c0a0000253529f57bcdbd2775ef8a14c85",
+    "status": "included",
+    "locations": 7,
+    "thinLocations": 1,
+    "chunks": 7
+  },
+  {
+    "file": "C109_호남권역_이우진_AI융합수업실천보고서.pdf",
+    "sha256": "4935f725682ac9a9e798d82431bea64a99b5432770761fb5a92ba95472ddedc2",
+    "status": "included",
+    "locations": 9,
+    "thinLocations": 1,
+    "chunks": 8
+  },
+  {
+    "file": "C110_호남권역_이성원_AI융합수업실천보고서.pdf",
+    "sha256": "fd9c5b41599e055458b25bdf042a5e28906d3a234333629b74b4f250e5c92579",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 1,
+    "chunks": 6
+  },
+  {
+    "file": "C111_호남권역_이미진_AI융합수업실천보고서.pdf",
+    "sha256": "88abb30d1fb0d63b6be4befa9d0dc92f4c78bb197cfea4c3c3292d946ac4ad39",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 0,
+    "chunks": 9
+  },
+  {
+    "file": "C112_호남권역_이경은_AI융합수업실천보고서.pdf",
+    "sha256": "4e2ce0f0be9a4cf5bc1faa5386533605ac02a52e0c43d0a147ac8070838c5696",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 0,
+    "chunks": 7
+  },
+  {
+    "file": "C113_호남권역_윤태진_AI융합수업실천보고서.pdf",
+    "sha256": "ce8244a793c313f331f1fe6a7941f98b70179db494b1de055703bd32e6663888",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C114_호남권역_윤지연_AI융합수업실천보고서.pdf",
+    "sha256": "d1a7e3494841c7537d424c0108434fe0347b4bd88a19033d070dec7b490f194e",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C115_호남권역_윤대미_AI융합수업실천보고서.pdf",
+    "sha256": "2144ce2cbf3c6de4d7ca4476d7b8fdcc6e3b4df72a6b8c56040b1d86b41740f1",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C116_호남권역_유건석_AI융합수업실천보고서.pdf",
+    "sha256": "29cc712c17cc79fa896e55b5b27d103d7c459267f3b09b463cfdbb5e7cb6e316",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C118_호남권역_오미혜_AI융합수업실천보고서.pdf",
+    "sha256": "d5d2c43bceb22fe28d756265629cc8540dce867d1e050d1052ace61de26d8abb",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 4
+  },
+  {
+    "file": "C119_호남권역_양지원_AI융합수업실천보고서.pdf",
+    "sha256": "0397442aab2c5bdd451a440c9d4ac0db826cd4f11ed116a4081876bae99f2d46",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 1,
+    "chunks": 4
+  },
+  {
+    "file": "C121_호남권역_송지연_AI융합수업실천보고서.pdf",
+    "sha256": "17f72fe1a67154a8142a7ff17f9560d11e0e83dbe311d44ac2f9da417e2b0f65",
+    "status": "included",
+    "locations": 9,
+    "thinLocations": 4,
+    "chunks": 5
+  },
+  {
+    "file": "C122_호남권역_서문건_AI융합수업실천보고서.pdf",
+    "sha256": "a6d3ecec217d1b157d3fc823f76d8a6cce360fd9ee56651a507eee113a9e9422",
+    "status": "included",
+    "locations": 3,
+    "thinLocations": 0,
+    "chunks": 3
+  },
+  {
+    "file": "C125_호남권역_박종대_AI융합수업실천보고서.pdf",
+    "sha256": "15384a7cebb357c59755b8536608d7809bb2f5e1505a0cc37d83f84969a1e6ca",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C126_호남권역_박일준_AI융합수업실천보고서.pdf",
+    "sha256": "c38292be6fe2bcd1c02552ba38067a8466c547bf3eea59f4b35566764fd86f3b",
+    "status": "included",
+    "locations": 3,
+    "thinLocations": 0,
+    "chunks": 3
+  },
+  {
+    "file": "C128_호남권역_박수정_AI융합수업실천보고서.pdf",
+    "sha256": "b94a955c7ecfb910f1d986fc8aeefcdccfc853e812ca03787dc60635ea90b118",
+    "status": "included",
+    "locations": 10,
+    "thinLocations": 1,
+    "chunks": 9
+  },
+  {
+    "file": "C129_호남권역_박소연_AI융합수업실천보고서.pdf",
+    "sha256": "9c98596cd959f49fe290f206593806d1d46a0f4c3bad73f90d7e4c843b02dae0",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 1,
+    "chunks": 5
+  },
+  {
+    "file": "C131_호남권역_나선영_AI융합수업실천보고서.pdf",
+    "sha256": "b92d5ccfe756300e575c07ba52100b3defd938f4834d2e5d90bd17b87c897d63",
+    "status": "included",
+    "locations": 11,
+    "thinLocations": 6,
+    "chunks": 7
+  },
+  {
+    "file": "C133_호남권역_김효빈_AI융합수업실천보고서.pdf",
+    "sha256": "28b8b4e41f71e03b3628c18c029364e771832d900243c48e6aecdf30af7ddd3d",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 1,
+    "chunks": 6
+  },
+  {
+    "file": "C135_호남권역_김형준_AI융합수업실천보고서.pdf",
+    "sha256": "d71e85fb4a6887065f651c06c2bd6165cc7559086a279fd7068846f29eb3720c",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C136_호남권역_김한비_AI융합수업실천보고서.pdf",
+    "sha256": "6a13950ad99f8dc1f0ba977602e79d4008b7b2b13ec9039686a56e9f710a9176",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C137_호남권역_김준식_AI융합수업실천보고서.pdf",
+    "sha256": "b1c15ea2f8295f73ffe78badeb134034b15c76e994373bbe3c181cf859b08cb0",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C138_호남권역_김재희_AI융합수업실천보고서.pdf",
+    "sha256": "8e30372bd51363415de75b0be416d0620b4c23188bd39da163178ed991adeb1d",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C141_호남권역_김예원_AI융합수업실천보고서.pdf",
+    "sha256": "9932c802a371d5a4e75c8032b89bb10fbad9815b45aca3d528a53564038aed29",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C142_호남권역_김영현_AI융합수업실천보고서.pdf",
+    "sha256": "0416120e118b2f75b22cd8400cdd6ba5a99a6153b8fd581d000636abdd8376d6",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 7
+  },
+  {
+    "file": "C143_호남권역_김영근_AI융합수업실천보고서.pdf",
+    "sha256": "8102531e49ce40101b009da3ef66ba44c7c0824416015c3b706a164974104d27",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 1,
+    "chunks": 3
+  },
+  {
+    "file": "C147_호남권역_김상우_AI융합수업실천보고서.pdf",
+    "sha256": "39cce1d02d1a0ae69c7bbfe9a431d3f4d39372e1a5b71b1eb5e64f8b77cfc115",
+    "status": "included",
+    "locations": 7,
+    "thinLocations": 0,
+    "chunks": 9
+  },
+  {
+    "file": "C149_호남권역_김범석_AI융합수업실천보고서.pdf",
+    "sha256": "6ba25518958df8364570b999a1a46f6fd7fc248875ffdfa87f18e66d79bad0c1",
+    "status": "included",
+    "locations": 8,
+    "thinLocations": 3,
+    "chunks": 6
+  },
+  {
+    "file": "C151_호남권역_김민영_AI융합수업실천보고서.pdf",
+    "sha256": "a6a09105f829bbae21d159e014cc31cce20cc0e2198185648efb66790ad7cc21",
+    "status": "included",
+    "locations": 8,
+    "thinLocations": 0,
+    "chunks": 9
+  },
+  {
+    "file": "C152_호남권역_김민규_AI융합수업실천보고서.pdf",
+    "sha256": "667d29a6b913e3834813a4559b0f88bf986ab65cd525d55e2de44683a8c98c89",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C153_호남권역_김명수_AI융합수업실천보고서.pdf",
+    "sha256": "442a313396e97afd31a31caddd49cbbae88a2b5adf25fef9e50ec11d6b615fd8",
+    "status": "included",
+    "locations": 9,
+    "thinLocations": 1,
+    "chunks": 9
+  },
+  {
+    "file": "C154_호남권역_김남의_AI융합수업실천보고서.pdf",
+    "sha256": "4a1d3455b1d15e607e8c6e164b2222a54aa3d9a61b03630a62a7aca608725860",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C155_호남권역_김나연_AI융합수업실천보고서.pdf",
+    "sha256": "abe0afaaa8362c27185bd5cac8534567e04061c02c7d564febd7ad106c66fcf1",
+    "status": "included",
+    "locations": 9,
+    "thinLocations": 0,
+    "chunks": 7
+  },
+  {
+    "file": "C159_호남권역_김가람_AI융합수업실천보고서.pdf",
+    "sha256": "4c648a5edd0dc75aa2e08be4d0ff0a0dd3f991c1ebf5623303e8d12040f2f1d7",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C160_호남권역_권도희_AI융합수업실천보고서.pdf",
+    "sha256": "a2dd23ef0109a4ecd30694372a80144936da919a707c273a9cf35a891911bee6",
+    "status": "included",
+    "locations": 9,
+    "thinLocations": 2,
+    "chunks": 6
+  },
+  {
+    "file": "C161_호남권역_고종균_AI융합수업실천보고서.pdf",
+    "sha256": "a284a1fb87cc4d8eb5073d38506cde22358a1f9b03c8b7f817bf86e14915a509",
+    "status": "included",
+    "locations": 8,
+    "thinLocations": 1,
+    "chunks": 8
+  },
+  {
+    "file": "C162_호남권역_고은수_AI융합수업실천보고서.pdf",
+    "sha256": "4a497fe2cf0ef70961cfdf0c33d70327720ea8603826f22ed2125b85ea2f3ff6",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C163_호남권역_강민지_AI융합수업실천보고서.pdf",
+    "sha256": "1d9b20b51ff4fdea4e392d84104ecf25dbd139db3d5db2850ff9607fe191c357",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 4
+  },
+  {
+    "file": "C167_경남권역_김효주_AI 융합수업 실천보고서 - 김효주.docx",
+    "sha256": "8a3db8aa5658148d697b428281a72076afa0969925aeed57518576b7a0fe4678",
+    "status": "included",
+    "locations": 3,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C168_경남권역_김형준_AI융합수업실천보고서 - HELLOW.pdf",
+    "sha256": "77d6739a3c9116457519aab32b7c4860e7b7c171b1e756dbdba048a6a1f72e30",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 1,
+    "chunks": 6
+  },
+  {
+    "file": "C169_경남권역_김현아_AI융합수업실천보고서 - 카에.pdf",
+    "sha256": "7e669dc1c2ae416f773f87331d796313ce0c327e8fdab66c7d1e9dd125a8efe0",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C170_경남권역_김수하_AI융합수업실천보고서 - 김수하.pdf",
+    "sha256": "0ee68b18cb4fa8a3474efdf1e7aeac732c462325a68e749142a19258412a91e6",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 0,
+    "chunks": 7
+  },
+  {
+    "file": "C171_경남권역_김보경_AI융합수업실천보고서 - 김보경.pdf",
+    "sha256": "5f5e40f8d4876268a9d2b0b22f18b6bb46885d70427ad91aabba8a654ebc67bb",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 2,
+    "chunks": 5
+  },
+  {
+    "file": "C172_경남권역_전재승_AI융합수업실천보고서 - JAESEUNG JEON.pdf",
+    "sha256": "629053092901403e91d93cde1a24506567660ff7474a4e4061ed7fa2dffb4edf",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 0,
+    "chunks": 7
+  },
+  {
+    "file": "C173_경남권역_조영은_AI융합수업실천보고서 - Youngeun Cho.pdf",
+    "sha256": "7d10bbcf749af247cc5fd517428cf1f7f2d81cfdac607d145cf4762c67455969",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C174_경남권역_조항신_AI융합수업실천보고서 - 조항신.pdf",
+    "sha256": "6852bf28761e3286e964d29d14ba19ac0c2032e73225eb01d51d0c60ebc8d9b6",
+    "status": "included",
+    "locations": 11,
+    "thinLocations": 1,
+    "chunks": 7
+  },
+  {
+    "file": "C175_경남권역_최용준_AI융합수업실천보고서 - 쭌.pdf",
+    "sha256": "479bc4ee92415837ff533483df91605872e8056ab78209c420bcd5accec696b7",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C176_경남권역_하지수_AI융합수업실천보고서 - 하지수.pdf",
+    "sha256": "c49a7becebd93e01f40f7c61ed44411996678aa40e492e9ad4478c6fdb73203b",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 1,
+    "chunks": 5
+  },
+  {
+    "file": "C177_경남권역_황선정_AI융합수업실천보고서 - 황선정.pdf",
+    "sha256": "5966748b0df748b5c84c5157204b6dcf1772b5084c2681ef60105feabe81e1c8",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 0,
+    "chunks": 9
+  },
+  {
+    "file": "C178_경남권역_황인준(신평초)_AI융합수업실천보고서 - 황인준.pdf",
+    "sha256": "2a16bc01604ed92f1c83c7b7d7a733bccc1f13156170e0ab30fa6520a11eff13",
+    "status": "included",
+    "locations": 9,
+    "thinLocations": 0,
+    "chunks": 10
+  },
+  {
+    "file": "C179_경남권역_노연수_AI융합수업실천보고서 - 클린에코.pdf",
+    "sha256": "a06ae01426e491241f4bad0ae950a0d792a013b5c08bf39c67fe35bd2ced2d48",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C180_경남권역_박세희_AI융합실천보고서 - 박세희.pdf",
+    "sha256": "966a49397fef0b7a5a97785e8b8745c6491a5116ff385969b50b21d46a0a75af",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C181_경남권역_박수민B_포트폴리오 - 박수민.pdf",
+    "sha256": "ddb8794a5050bd1bef137c4b4fc677408c19c41ac387ca37b1fe352de265e975",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 4
+  },
+  {
+    "file": "C182_경남권역_박수영_AI융합수업실천보고서 - 박수영.pdf",
+    "sha256": "9118e2ddc05c88eac308f81e9c0d9bca832a8e0503cc57fb293914f56fddb0a9",
+    "status": "included",
+    "locations": 16,
+    "thinLocations": 6,
+    "chunks": 12
+  },
+  {
+    "file": "C183_경남권역_박수정_AI융합수업실천보고서 - 25t 52.pdf",
+    "sha256": "a316f8862057b9cd2b390a826093333f5adaf8090436d1dae850876503ca6651",
+    "status": "included",
+    "locations": 2,
+    "thinLocations": 0,
+    "chunks": 3
+  },
+  {
+    "file": "C185_경남권역_박윤진_AI융합수업실천보고서 - 박윤진.pdf",
+    "sha256": "025a75f45400b7763da37474541419215bbcc8cab1297a2803ecb2beabd3229d",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 0,
+    "chunks": 7
+  },
+  {
+    "file": "C186_경남권역_박정암_AI융합수업실천보고서 - Park Jay.pdf",
+    "sha256": "443145452f716834950d6b86ea272b653915ff7c5f11b363238e76275824a852",
+    "status": "included",
+    "locations": 6,
+    "thinLocations": 1,
+    "chunks": 6
+  },
+  {
+    "file": "C187_경남권역_박찬종_AI융합수업실천보고서 - AbcDo DoDo.pdf",
+    "sha256": "697983b18ca49668c8e98f23d7012ccb9365d0d1c22a43a760e9c8f924a8bbac",
+    "status": "included",
+    "locations": 7,
+    "thinLocations": 0,
+    "chunks": 9
+  },
+  {
+    "file": "C188_경남권역_배성우_AI융합수업실천보고서 - 배성우.pdf",
+    "sha256": "ab39176a35aeca709930004a91d1c4bf33591cc3ef9d6609e1d80cb17c913381",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C189_경남권역_배재면_AI융합실천보고서 - 배재면.pdf",
+    "sha256": "b3fa1b36a0a22f6218dd143e87559f4c087c71736397e7da7258503b69f74213",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C190_경남권역_백운범_AI융합수업실천보고서 - 좋네요좋아.pdf",
+    "sha256": "8cce32ee53a9ce47cc026c559f460cdc59aea7690c2f5b35357277b919d10330",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C191_경남권역_손채린_AI융합수업실천보고서 - 채린.pdf",
+    "sha256": "5d6a4c6f8973aa745d32fb2effc6de42260ee4663e9b2d911dc7ee06d16c5a27",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C194_경남권역_심재형_AI융합수업실천보고서 - 심재형.pdf",
+    "sha256": "f0ee4da069b6557b3a7318cf940f5dc28bad80238a2552035fb9ec99dda2b12e",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 4
+  },
+  {
+    "file": "C195_경남권역_심희수_AI융합수업실천보고서 - 심희수.docx",
+    "sha256": "eaad8a033a0c0154e3cd76076f6f0ab4ad88f012d0d081a2505b6f28cd8895fa",
+    "status": "included",
+    "locations": 4,
+    "thinLocations": 0,
+    "chunks": 6
+  },
+  {
+    "file": "C197_경남권역_강도연_AI융합수업실천보고서 - Doyeon Hi.pdf",
+    "sha256": "fe72f4ac6c6250f727f8ea3b7321530e942ad095b14b721c12f5feba261b6df0",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 5
+  },
+  {
+    "file": "C198_경남권역_강명철_AI융합수업실천보고서 - 강명철.docx",
+    "sha256": "2b3bcd861c437839f90693250ad7f26e4e1f61307e7343267f7d2530eb2aca75",
+    "status": "included",
+    "locations": 2,
+    "thinLocations": 0,
+    "chunks": 3
+  },
+  {
+    "file": "C199_경남권역_강현우_AI융합수업실천보고서 - 뚜둔.pdf",
+    "sha256": "0c509f99a6f043fbdfdd3b7a507ce1fe57f5cd37406999971319a2b3146edaca",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 1,
+    "chunks": 5
+  },
+  {
+    "file": "C203_경남권역_곽재원_AI융합수업실천보고서 - 곽원.pdf",
+    "sha256": "524359479faa7ea055f17558ecce169175294efdda525dc57ad18c4f22ef56cd",
+    "status": "included",
+    "locations": 10,
+    "thinLocations": 0,
+    "chunks": 13
+  },
+  {
+    "file": "C204_경남권역_이경렬_AI융합수업실천보고서 - 이경렬 (창신초).pdf",
+    "sha256": "4c51dcae2e0f032de0414b848b5ab5ec51788f5d17d142172314c77d8a539d27",
+    "status": "included",
+    "locations": 5,
+    "thinLocations": 0,
+    "chunks": 8
+  },
+  {
+    "file": "C205_경남권역_이승준_AI융합수업실천보고서 - Arthur Lee.pdf",
+    "sha256": "06139d36dbef495fa268ffc6f24c62748f4b5a7f959234719b846e3d313d952f",
+    "status": "included",
+    "locations": 13,
+    "thinLocations": 1,
+    "chunks": 8
+  },
+  {
+    "file": "C206_경남권역_이지원_AI융합수업실천보고서 - 이지원.pdf",
+    "sha256": "d9a85227cf6d06b1bec855500191f9efdad6059a5b62759624372718fd2c68be",
+    "status": "included",
+    "locations": 10,
+    "thinLocations": 1,
+    "chunks": 8
+  },
+  {
+    "file": "C207외2건_2026 경남권역 최종 AI 융합 수업사례집.pdf",
+    "sha256": "3235f558720aebb8a39465e545660cb2fb6fb138235b159e4148e77ece40260f",
+    "status": "included",
+    "locations": 405,
+    "thinLocations": 249,
+    "chunks": 48
+  }
+]

@@ -10,3 +10,8 @@ research_data/
 node_modules/
 .dev.vars*
 .wrangler/
+.rag-cache/
+# Large reference originals stay local; generated lesson excerpts are deployed.
+Rag/우수 수업지도안/
+Rag/우수수업지도안/
+Rag/Old/

@@ -4,6 +4,9 @@ import { renderProposalStage } from './proposal_stage.js';
 import { SAMPLE_PLAN, SAMPLE_LAYOUT } from './sample_plan.js';
 import { API_BASE_URL } from './config.js';
 import {createContextAssistant} from './context_controller.js';
+import {createLessonOpening} from './lesson_opening.js';
+import {assertElementaryContext} from './elementary_scope.js';
+import {renderCaseReferences} from './case_sources.js';
 
 const app = document.querySelector('#app');
 
@@ -20,7 +23,7 @@ const state = {
   stage: 1, file: null, filename: '', plan: '', formattedBefore: null, originalPdfUrl:'', planMode: 'formatted', view: 'before',
   context: { studentPersonas:[newPersona(), newPersona(), newPersona()] }, teacher: null, teachers: [], students: [], points: [], pointIndex: 0,
   attentionNote: '', attentionNotes: {}, customPointDraft:'', transcript: [], feedback: '', feedbackTranscript: '', summary: '', proposals: [], decisions: {}, final: null,
-  discussions:{}, selectedProposalId:'', discussionDrafts:{}, pendingRevision:{}, discussionBusy:false,
+  discussions:{}, selectedProposalId:'', discussionDrafts:{}, pendingRevision:{},pendingRevisionReferences:{}, discussionBusy:false,
   demoSample:false
 };
 
@@ -32,6 +35,7 @@ const voice = { recognition:null, stream:null, chunks:[], discard:false, process
 let accessCode = '';
 const contextAssistant = createContextAssistant({api,getContext:()=>state.context,setContext:value=>{state.context=value;},render:()=>{if(state.stage===2){rerenderPreservingScroll();const messages=document.querySelector('.context-messages');if(messages)messages.scrollTop=messages.scrollHeight;}},toast,blobBase64});
 const speedSteps = [0.5, 0.8, 1.0, 1.2, 1.5];
+const lessonOpening=createLessonOpening({api,getPayload:()=>({plan:state.plan,context:state.context,teacher:state.teacher,point:{...state.points[state.pointIndex],teacherNote:state.attentionNote}}),onChange:()=>{if(state.stage===4){const slot=document.querySelector('#lesson-opening-slot');if(slot)slot.innerHTML=lessonOpening.markup();updatePlaybackUi();}},onPause:()=>{playback.playing=false;updatePlaybackUi();},onComplete:script=>{if(state.stage!==4)return;state.transcript.push({speaker:'주교사',role:'teacher',kind:'opening',text:script,meta:'약 3분 가상 수업'});if(playback.playing||playback.manualRequested)void pumpSimulation();}});
 
 const stageLabels = { 2: '수업 맥락', 3: '주의 지점', 4: '시뮬레이션', 5: '교사 피드백', 6: '제안 확인', 7: '계획서 완성' };
 
@@ -115,8 +119,8 @@ function brand() {
 function renderIntro() {
   app.innerHTML = `<div class="app-shell">${brand()}<main class="intro"><div class="eyebrow">STATIC LESSON DESIGN DEMO</div><div class="intro-grid"><section><h1>수업 전에,<br><em>학생의 반응을</em><br>미리 만나보세요.</h1><p class="intro-copy">예시 계획서 또는 TXT·MD 문서로 학생 반응 탐색 흐름을 체험해 보세요. 교사의 수업 방식과 피드백을 반영해 계획서를 함께 다듬습니다.</p><div class="intro-chips"><span>교사 페르소나</span><span>다양한 학생 관점</span><span>수정 전후 비교</span></div></section><section class="upload-card"><div class="upload-card-head"><div><div class="step-kicker">STEP 01 · 시작하기</div><h2>수업계획서 초안 업로드</h2><p>가지고 있는 계획서에서 수업 탐색을 시작합니다.</p></div><div class="doc-icon">${icons.file}</div></div><div class="dropzone" id="dropzone"><div class="upload-graphic">${icons.upload}</div><strong>파일을 이곳에 끌어다 놓으세요</strong><small>PDF, Word(DOCX), TXT, MD · 최대 8MB</small><label class="file-label" for="file-input">파일 선택하기</label><input type="file" id="file-input" accept=".pdf,.docx,.txt,.md" hidden></div>${state.file ? `<div class="selected-file"><span>📄 ${esc(state.file.name)} · ${(state.file.size / 1024).toFixed(0)}KB</span><button type="button" data-action="remove-file">삭제</button></div>` : ''}<button type="button" class="primary" data-action="upload" ${state.file ? '' : 'disabled'}>초안 업로드하고 계속하기 →</button><p class="upload-note">TXT·MD는 브라우저에서 읽습니다. PDF·DOCX는 내용을 분석하지 않고 예시 계획서로 체험합니다. 입력 내용은 서버로 전송되지 않고 새로고침하면 사라집니다.</p></section></div><div class="flow-teaser"><article><span class="flow-no">01</span><div><b>맥락을 더하고</b><p>환경, 학생 특성, 교사의 수업 방식을 입력합니다.</p></div></article><article><span class="flow-no">02</span><div><b>반응을 탐색하고</b><p>주의 지점을 골라 모의수업을 살펴봅니다.</p></div></article><article><span class="flow-no">03</span><div><b>계획서를 발전시킵니다</b><p>교사가 승인한 제안으로 수정본을 만듭니다.</p></div></article></div></main></div>`;
   document.querySelector('[data-action="upload"]').insertAdjacentHTML('afterend', '<button type="button" class="secondary demo-sample-button" data-action="sample">예시 계획서로 바로 체험하기</button>');
-  document.querySelector('.eyebrow').textContent = 'LIVE AI LESSON DESIGN';
-  document.querySelector('.intro-copy').textContent = '실제 수업계획서 PDF를 올리고 교사·학생 페르소나와 모의수업을 AI로 탐색해 보세요. 작업은 서버에 저장하지 않습니다.';
+  document.querySelector('.eyebrow').textContent = '초등교사를 위한 AI 수업연구실';
+  document.querySelector('.intro-copy').textContent = '초등 수업계획서를 올리고 교사·학생 페르소나와 모의수업을 탐색해 보세요. 초등 교육과정과 우수 수업사례를 참고해 계획서를 함께 다듬습니다.';
   document.querySelector('.upload-note').textContent = 'PDF·DOCX·TXT·MD의 실제 내용을 OpenAI가 분석합니다. 입력과 음성은 API 처리에 전송되지만 이 앱은 파일·대화·연구 로그를 저장하지 않습니다.';
   document.querySelector('[data-action="upload"]').insertAdjacentHTML('beforebegin', `<div class="demo-access-field"><label for="access-code">팀 접속 코드</label><input id="access-code" type="password" autocomplete="off" placeholder="팀원에게 받은 접속 코드를 입력하세요" value="${esc(accessCode)}"><small>접속 코드는 새로고침하면 사라집니다. OpenAI API 키를 입력하지 마세요.</small></div>`);
   const zone = document.querySelector('#dropzone');
@@ -162,7 +166,7 @@ function renderWorkspace() {
     document.querySelector('.stage-panel .stage-scroll').insertAdjacentHTML('beforeend', `<div class="field attention-note"><label for="attention-note">선택한 지점에서 확인하고 싶은 점</label><textarea id="attention-note" placeholder="예: 학생들이 어떤 부분에서 개념을 헷갈릴지 살펴보고 싶어요.">${esc(state.attentionNote)}</textarea></div><div class="field custom-point"><label for="custom-point">교사가 직접 지적할 지점</label><textarea id="custom-point" placeholder="예: 2차시 모둠 토론에서 자료의 출처를 어떻게 확인할지 살펴보고 싶어요.">${esc(state.customPointDraft)}</textarea><button type="button" class="secondary" data-action="add-custom-point">내 지점 추가</button></div>`);
   }
   if (state.stage === 4) {
-    document.querySelector('.stage-desc').textContent = '실제 AI 교사와 학생 페르소나가 차례로 대화합니다. 재생 중에는 계속 이어지고, 정지하면 다음 생성이 멈춥니다.';
+    document.querySelector('.stage-desc').textContent = '주교사의 약 3분 음성 수업을 먼저 듣고, 학생과 교과 교사가 그 수업에 반응합니다. 재생·정지로 진행을 조절할 수 있습니다.';
     document.querySelector('.chat-settings span:last-child').textContent = '가상 학생 반응은 실제 학생의 예측이 아닙니다.';
   }
   if (state.stage === 5) {
@@ -277,9 +281,10 @@ function simulationStage() {
     <div class="stage-scroll simulation-scroll">
       <div class="stage-overline">STEP 04 · SIMULATION</div>
       <h2 class="stage-heading">학생들은 어떻게 반응할까요?</h2>
-      <p class="stage-desc">실제 AI 교사와 학생 페르소나가 차례로 대화합니다. 재생 중에는 대화가 이어지고, 정지하면 다음 생성을 멈춥니다.</p>
+      <p class="stage-desc">주교사의 약 3분 음성 수업을 먼저 듣고, 학생과 교과 교사가 그 수업에 반응합니다. 재생 중에는 대화가 이어지고, 정지하면 멈춥니다.</p>
       <div class="focus-card"><div class="label">지금 탐색 중인 지점</div><strong>${esc(point?.title)}</strong><p>${esc(point?.questionToExplore)}</p></div>
-      <div class="transcript" aria-live="polite">${state.transcript.map(turnMarkup).join('')}</div>
+      <div id="lesson-opening-slot">${lessonOpening.markup()}</div>
+      <div class="transcript" aria-live="polite">${state.transcript.filter(t=>t.kind!=='opening').map(turnMarkup).join('')}</div>
     </div>
     <div class="chat-box simulation-chat">
       <div class="chat-head"><div><h3>마스터 채팅</h3><p>반응을 더 보고싶은 사람과 어떤 점이 궁금한지 자유롭게 입력해보세요.</p></div><div class="chat-controls"><div class="speed-control"><label for="chat-speed">대화 속도 <output id="speed-value">${playback.speed.toFixed(1)}×</output></label><input type="range" id="chat-speed" min="0" max="4" step="1" value="${speedSteps.indexOf(playback.speed)}" aria-label="대화 속도"><div class="speed-ticks">${speedSteps.map(value => `<span>${value.toFixed(1)}</span>`).join('')}</div></div><button type="button" class="play-control ${playback.playing ? 'playing' : ''}" data-action="toggle-play" aria-pressed="${playback.playing}">${playback.playing ? '■ 정지' : '▶ 재생'}</button></div></div>
@@ -287,7 +292,7 @@ function simulationStage() {
       <div class="chat-settings"><span id="simulation-status" role="status">${playback.playing ? '대화가 재생 중입니다' : '일시정지 상태입니다'}</span><span>AI가 생성하는 가상 학생 반응입니다.</span></div>
       <div class="chat-row"><input class="chat-input" id="direction" aria-label="시뮬레이션 추가 요청" placeholder="보고 싶은 사람과 궁금한 점을 입력하세요"><button type="button" data-action="send-direction" aria-label="요청 보내기">↗</button></div>
     </div>
-    <div class="panel-footer"><button class="text-button" type="button" data-action="back-attention">← 다른 지점 보기</button><div style="display:flex;gap:8px"><button class="secondary" type="button" data-action="next-scene" ${playback.playing || playback.inFlight ? 'disabled' : ''}>다음 장면</button><button class="primary inline" type="button" data-action="to-feedback">교사 피드백 →</button></div></div>`;
+    <div class="panel-footer"><button class="text-button" type="button" data-action="back-attention">← 다른 지점 보기</button><div style="display:flex;gap:8px"><button class="secondary" type="button" data-action="next-scene" ${playback.playing || playback.inFlight || !lessonOpening.state.completed ? 'disabled' : ''}>다음 장면</button><button class="primary inline" type="button" data-action="to-feedback">교사 피드백 →</button></div></div>`;
 }
 
 function feedbackStage() {
@@ -296,7 +301,7 @@ function feedbackStage() {
 
 function finalStage() {
   const changes = state.final?.changeLog || [];
-  return `<div class="stage-scroll"><div class="stage-overline">STEP 07 · COMPLETE</div><h2 class="stage-heading">수업계획서가 완성됐어요</h2><p class="stage-desc">왼쪽 After에서 차시별 소개 사례와 학생들의 예상 의견을 확인하세요. Before와 오가며 비교하거나 수정본을 내려받을 수 있습니다.</p><div class="complete-banner"><span class="big-check">✓</span><div><h3>교사 승인 내용 반영 완료</h3><p>선택한 수정안을 원본 계획서에 반영했습니다.</p></div></div><div class="form-section"><h3><span class="section-number">✓</span> 이번에 반영한 변경</h3>${changes.length ? `<ol class="change-list">${changes.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : '<p class="empty-note">반영된 변경이 없습니다. 왼쪽 탭에서 원본을 확인할 수 있습니다.</p>'}</div></div><div class="panel-footer"><button class="text-button" type="button" data-action="back-proposals">← 제안 다시 확인</button><button class="primary" type="button" data-action="download">수정본 다운로드 ↓</button></div>`;
+  return `<div class="stage-scroll"><div class="stage-overline">STEP 07 · COMPLETE</div><h2 class="stage-heading">수업계획서가 완성됐어요</h2><p class="stage-desc">왼쪽 After에서 차시별 소개 사례와 학생들의 예상 의견을 확인하세요. Before와 오가며 비교하거나 수정본을 내려받을 수 있습니다.</p><div class="complete-banner"><span class="big-check">✓</span><div><h3>교사 승인 내용 반영 완료</h3><p>선택한 수정안을 원본 계획서에 반영했습니다.</p></div></div><div class="form-section"><h3><span class="section-number">✓</span> 이번에 반영한 변경</h3>${changes.length ? `<ol class="change-list">${changes.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : '<p class="empty-note">반영된 변경이 없습니다. 왼쪽 탭에서 원본을 확인할 수 있습니다.</p>'}</div>${renderCaseReferences(state.final?.caseReferences,'승인한 제안에서 참고한 초등 수업사례')}</div><div class="panel-footer"><button class="text-button" type="button" data-action="back-proposals">← 제안 다시 확인</button><button class="primary" type="button" data-action="download">수정본 다운로드 ↓</button></div>`;
 }
 
 function render() { state.stage === 1 ? renderIntro() : renderWorkspace(); }
@@ -350,6 +355,7 @@ async function submitContext(form) {
   if (contextAssistant.state.used && !contextAssistant.state.reviewed) return toast('자동 입력된 내용을 검토하고 검토 완료를 표시해 주세요.');
   const values = readContextForm(form);
   if (!values.grade.trim() || !values.subject.trim()) return toast('학년과 과목·단원을 입력해 주세요.');
+  try{assertElementaryContext(values);}catch(error){return toast(error.message);}
   state.context = values;
   const stop = loading('교사와 학생 관점을 구성하고 있어요', '페르소나를 만든 뒤 계획서의 주의 지점을 탐색합니다.');
   try {
@@ -365,20 +371,21 @@ async function submitContext(form) {
 
 function updatePlaybackUi() {
   if (state.stage !== 4) return;
-  const button = document.querySelector('[data-action="toggle-play"]');
+  const button = document.querySelector('.play-control');
   if (button) {
     button.textContent = playback.playing ? '■ 정지' : '▶ 재생';
     button.classList.toggle('playing', playback.playing);
     button.setAttribute('aria-pressed', String(playback.playing));
   }
   const status = document.querySelector('#simulation-status');
-  if (status) status.textContent = playback.pendingDirection ? '마스터 요청이 다음 장면에 반영됩니다' : playback.inFlight ? '교사와 학생의 반응을 생성 중입니다' : playback.playing ? '재생 중 · AI 대화가 이어집니다' : '일시정지 상태입니다';
+  if (status) status.textContent = !lessonOpening.state.completed ? (playback.pendingDirection?'마스터 요청을 받았습니다. 음성 수업 후 반응에 반영합니다.':lessonOpening.state.phase==='preparing'?'주교사의 대본과 음성을 준비 중입니다':lessonOpening.state.phase==='playing'?'주교사 음성 수업 중 · 완료 후 반응 시작':'주교사 음성 수업을 재생해 주세요') : playback.pendingDirection ? '마스터 요청이 다음 장면에 반영됩니다' : playback.inFlight ? '교사와 학생의 반응을 생성 중입니다' : playback.playing ? '재생 중 · AI 대화가 이어집니다' : '일시정지 상태입니다';
   const next = document.querySelector('[data-action="next-scene"]');
-  if (next) next.disabled = playback.playing || playback.inFlight;
+  if (next) next.disabled = playback.playing || playback.inFlight || !lessonOpening.state.completed;
 }
 
 function appendTurn(turn) {
   state.transcript.push(turn);
+  if(turn.role==='student'&&turn.simulationState){const student=state.students.find(s=>s.id===turn.studentId);if(student)student.simulationState=turn.simulationState;}
   quietLog('simulation_turn', { pointId:state.points[state.pointIndex]?.id, turn });
   const list = document.querySelector('.transcript');
   const scroll = document.querySelector('.stage-scroll');
@@ -407,7 +414,8 @@ async function runSimulationCycle(direction = '') {
     await apiStream('simulate-stream', {
       plan:state.plan, context:state.context, teacher:state.teacher,
       students:state.students, point:{ ...state.points[state.pointIndex], teacherNote:state.attentionNote },
-      transcript:state.transcript.slice(-12), direction
+      transcript:state.transcript.filter(t=>t.kind!=='opening').slice(-12), direction,
+      opening:{script:lessonOpening.state.script,completed:lessonOpening.state.completed}
     }, async turn => {
       const remaining = playback.lastTurnAt ? Math.max(0, 1100 / playback.speed - (Date.now() - playback.lastTurnAt)) : 0;
       await waitForPace(remaining, controller.signal);
@@ -428,7 +436,7 @@ async function runSimulationCycle(direction = '') {
   }
 }
 async function pumpSimulation() {
-  if (playback.pumping) return;
+  if (playback.pumping || !lessonOpening.state.completed) return;
   playback.pumping = true;
   try {
     while (state.stage === 4 && (playback.playing || playback.manualRequested)) {
@@ -450,6 +458,7 @@ function stopPlayback(clearDirection = false) {
   playback.manualRequested = false;
   if (clearDirection) playback.pendingDirection = '';
   playback.controller?.abort();
+  lessonOpening.pause();
   updatePlaybackUi();
 }
 
@@ -461,7 +470,7 @@ function startPlayback() {
   if (state.stage !== 4) return;
   playback.playing = true;
   updatePlaybackUi();
-  void pumpSimulation();
+  if(!lessonOpening.state.completed)void lessonOpening.resume();else void pumpSimulation();
 }
 
 function sendDirection() {
@@ -546,7 +555,7 @@ async function makeProposals() {
     await logEvent('feedback_submitted', { feedback:state.feedback, pointId:state.points[state.pointIndex]?.id, transcriptLength:state.transcript.length });
     const result = await api('feedback', { plan:state.plan, context:state.context, teacher:state.teacher, point:state.points[state.pointIndex], transcript:state.transcript.slice(-60), feedback:state.feedback });
     state.summary = result.summary; state.proposals = result.proposals; state.decisions = {};
-    state.discussions = {}; state.discussionDrafts = {}; state.pendingRevision = {}; state.selectedProposalId = state.proposals[0]?.id || '';
+    state.discussions = {}; state.discussionDrafts = {}; state.pendingRevision = {}; state.pendingRevisionReferences = {}; state.selectedProposalId = state.proposals[0]?.id || '';
     for (const p of state.proposals) state.decisions[p.id] = { status:'hold', text:p.revision };
     state.stage = 6; render();
   } catch (error) { toast(error.message); }
@@ -571,9 +580,10 @@ async function sendDiscussion() {
       point:state.points[state.pointIndex], feedback:state.feedback,
       proposal, history, question
     });
-    state.discussions[id].push({ role:'assistant', text:answer.reply });
+    state.discussions[id].push({ role:'assistant', text:answer.reply,caseReferences:answer.caseReferences||[] });
     if (answer.hasRevision && answer.candidateRevision?.trim() && answer.candidateRevision.trim() !== proposal.revision.trim()) {
       state.pendingRevision[id] = answer.candidateRevision.trim();
+      state.pendingRevisionReferences[id]=answer.caseReferences||[];
     }
     quietLog('proposal_discussion_answer', { proposalId:id, reply:answer.reply, candidateRevision:state.pendingRevision[id] || '' });
   } catch (error) { toast(error.message); }
@@ -586,8 +596,10 @@ function applyDiscussionRevision() {
   const proposal = state.proposals.find(item => item.id === id);
   if (!revision || !proposal) return;
   proposal.revision = revision;
+  proposal.caseReferences=[...(state.pendingRevisionReferences[id]||[]),...(proposal.caseReferences||[])].filter((r,i,a)=>a.findIndex(s=>s.sourceId===r.sourceId)===i);
   if (state.decisions[id]) state.decisions[id].text = revision;
   delete state.pendingRevision[id];
+  delete state.pendingRevisionReferences[id];
   quietLog('proposal_discussion_revision_applied', { proposalId:id, revision });
   rerenderPreservingScroll(true);
   toast('수정 제안에 반영했습니다. 최종 계획서에 포함하려면 「반영」을 선택해 주세요.', false);
@@ -602,7 +614,7 @@ async function makeFinal() {
   }
   const approved = state.proposals.flatMap(p => {
     const d = state.decisions[p.id];
-    return d?.status === 'apply' || d?.status === 'revise' ? [{ title:p.title, revision:d.status === 'revise' ? d.text : p.revision }] : [];
+    return d?.status === 'apply' || d?.status === 'revise' ? [{ title:p.title, revision:d.status === 'revise' ? d.text : p.revision,caseReferences:p.caseReferences||[] }] : [];
   });
   if (approved.some(p => !p.revision?.trim())) return toast('수정 후 반영할 내용을 입력해 주세요.');
   const stop = loading('수업계획서를 수정하고 있어요', '승인한 내용만 반영해 After 버전을 작성합니다.');
@@ -674,6 +686,8 @@ app.addEventListener('click', event => {
   else if (action === 'context-open') contextAssistant.toggle();
   else if (action === 'context-send') contextAssistant.send();
   else if (action === 'context-record') void contextAssistant.record();
+  else if (action === 'context-general') contextAssistant.askPersona('');
+  else if (action === 'persona-questions') {contextAssistant.askPersona(event.target.closest('[data-id]').dataset.id);document.querySelector('.context-assistant')?.scrollIntoView({block:'start',behavior:'smooth'});}
   else if (action === 'remove-file') { state.file = null; render(); }
   else if (action === 'upload') upload();
   else if (action === 'sample') { state.file = null; void upload(); }
@@ -699,10 +713,10 @@ app.addEventListener('click', event => {
     render();
   }
   else if (action === 'back-context') { state.stage = 2; render(); }
-  else if (action === 'start-simulation') { quietLog('simulation_started', { pointId:state.points[state.pointIndex]?.id, note:state.attentionNote }); stopPlayback(true); state.transcript = []; playback.lastTurnAt = 0; playback.pendingDirection = state.attentionNote; state.stage = 4; playback.playing = true; render(); void pumpSimulation(); }
+  else if (action === 'start-simulation') { quietLog('simulation_started', { pointId:state.points[state.pointIndex]?.id, note:state.attentionNote }); stopPlayback(true); lessonOpening.reset();state.students.forEach(s=>{s.simulationState={knowledge:[],emotion:s.traits?.emotion||'',memory:''};});state.transcript = []; playback.lastTurnAt = 0; playback.pendingDirection = state.attentionNote; state.stage = 4; playback.playing = true; render(); void lessonOpening.resume(); }
   else if (action === 'back-attention') { stopPlayback(true); state.stage = 3; render(); }
   else if (action === 'toggle-play') { quietLog(playback.playing ? 'simulation_paused' : 'simulation_resumed', { pointId:state.points[state.pointIndex]?.id, transcriptLength:state.transcript.length }); playback.playing ? stopPlayback() : startPlayback(); }
-  else if (action === 'next-scene') { if (!playback.playing && !playback.inFlight) { playback.manualRequested = true; void pumpSimulation(); } }
+  else if (action === 'next-scene') { if (lessonOpening.state.completed && !playback.playing && !playback.inFlight) { playback.manualRequested = true; void pumpSimulation(); } }
   else if (action === 'send-direction') sendDirection();
   else if (action === 'to-feedback') { stopPlayback(true); state.stage = 5; render(); }
   else if (action === 'toggle-voice') { voice.recognition ? stopVoiceRecording() : void startVoiceRecording(); }
@@ -711,7 +725,7 @@ app.addEventListener('click', event => {
   else if (action === 'discuss-proposal') { state.selectedProposalId = event.target.closest('[data-id]').dataset.id; quietLog('proposal_discussion_selected', { proposalId:state.selectedProposalId }); rerenderPreservingScroll(true); document.querySelector('#proposal-question')?.focus(); }
   else if (action === 'send-discussion') void sendDiscussion();
   else if (action === 'apply-discussion') applyDiscussionRevision();
-  else if (action === 'dismiss-discussion') { const id = state.selectedProposalId; quietLog('proposal_discussion_revision_deferred', { proposalId:id, revision:state.pendingRevision[id] }); delete state.pendingRevision[id]; rerenderPreservingScroll(true); }
+  else if (action === 'dismiss-discussion') { const id = state.selectedProposalId; quietLog('proposal_discussion_revision_deferred', { proposalId:id, revision:state.pendingRevision[id] }); delete state.pendingRevision[id]; delete state.pendingRevisionReferences[id]; rerenderPreservingScroll(true); }
   else if (action === 'back-feedback') { state.stage = 5; render(); }
   else if (action === 'make-final') makeFinal();
   else if (action === 'back-proposals') { state.stage = 6; render(); }
@@ -723,6 +737,6 @@ app.addEventListener('click', event => {
   else if (action === 'download') download();
 });
 
-window.addEventListener('pagehide', () => { contextAssistant.stop(true); stopPlayback(true); stopVoiceRecording(true); if (state.originalPdfUrl) URL.revokeObjectURL(state.originalPdfUrl); });
+window.addEventListener('pagehide', () => { contextAssistant.stop(true); stopPlayback(true);lessonOpening.dispose(); stopVoiceRecording(true); if (state.originalPdfUrl) URL.revokeObjectURL(state.originalPdfUrl); });
 
 render();

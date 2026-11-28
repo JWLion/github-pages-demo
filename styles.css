@@ -313,6 +313,22 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .context-assistant textarea { min-height:90px; width:100%; margin:8px 0; padding:12px; border:1px solid #cfded5; border-radius:8px; font:inherit; font-size:14px; line-height:1.65; resize:vertical; background:#fff; }
 .context-assistant-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .context-assistant-actions .primary { flex:1; width:auto; }
+.persona-profile { margin:12px 0; border:1px solid #d8e6de; border-radius:10px; padding:14px; background:#fff; }
+.persona-profile > summary { cursor:pointer; color:#276f56; font-size:13px; font-weight:700; }
+.persona-trait-group { border:0; border-top:1px solid #e1e9e4; padding:16px 0 0; margin:18px 0 0; min-width:0; }
+.persona-trait-group legend { padding-right:12px; font-weight:700; color:#276f56; }
+.persona-trait-group textarea { min-height:60px; }
+.persona-ask { font-size:12px; }
+.lesson-opening { margin:18px 0 24px; padding:20px; border:1px solid #bfd8ca; border-radius:14px; background:#f4faf6; }
+.lesson-opening-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+.lesson-opening h3 { margin:8px 0; font-size:17px; }
+.lesson-audio-meter { display:flex; gap:12px; align-items:center; margin:14px 0; font-size:12px; color:#436b57; }
+.lesson-audio-meter progress { flex:1; width:0; accent-color:#276f56; }
+.lesson-audio-meter span { white-space:nowrap; }
+.lesson-script { border-top:1px solid #d8e6de; padding-top:14px; }
+.lesson-script summary { font-size:13px; font-weight:700; cursor:pointer; color:#276f56; }
+.lesson-script > div { white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.95; margin-top:14px; }
+.lesson-error { color:#a33b2c; line-height:1.7; font-size:13px; }
 .context-audio { border-top:1px solid #d8e6de; padding-top:14px; margin-top:14px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .context-audio input { max-width:100%; font-size:12px; }
 .context-audio small { width:100%; }
@@ -357,4 +373,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .discussion-input-row button { width:38px; flex:none; border:0; border-radius:8px; background:var(--green); color:#fff; font-size:19px; }
 .discussion-input-row input { font-size:11px; padding:9px 11px; }
 .feedback-boundary { border-left:3px solid #82ad8d; background:#f4f9f5; padding:10px 13px; color:#4e6c56; font-size:11px; line-height:1.6; margin-bottom:16px; }
+.case-references { margin:14px 0; min-width:0; }
+.case-references h4 { font-size:12px; color:#42644c; margin:0 0 8px; }
+.case-reference { background:#f5f8f3; border:1px solid #dce6d7; border-radius:10px; margin:7px 0; overflow-wrap:anywhere; }
+.case-reference summary { padding:12px; cursor:pointer; font-size:12px; font-weight:650; color:#355c43; line-height:1.65; }
+.case-reference summary span { display:block; font-size:11px; font-weight:400; color:#738475; margin-top:3px; }
+.case-reference .case-source-file { padding:0 12px; font-size:10px; color:#748476; }
+.case-reference blockquote { margin:10px 12px; padding:8px 11px; border-left:3px solid #9cba95; background:white; color:#536555; font-size:12px; line-height:1.75; white-space:pre-wrap; }
+.case-reference .case-application { margin:10px 12px 14px; font-size:12px; line-height:1.7; white-space:pre-wrap; }
+.case-application b { display:block; margin-bottom:4px; color:#355c43; }
 @media(max-width:760px) { .stage-panel:has(.proposal-scroll) { height:min(780px,calc(100dvh - 90px)); min-height:600px; } .proposal-discussion { max-height:310px; } }

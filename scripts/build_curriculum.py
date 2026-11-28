@@ -1,4 +1,4 @@
-"""Rebuild the bundled retrieval corpus: python scripts/build_curriculum.py (pypdfium2).
+"""Rebuild the bundled retrieval corpus: python scripts/build_curriculum.py (pypdf).
 PDF page numbers are physical, 1-based pages, not printed page labels.
 Optional OCR page text belongs in Rag/ocr/<PDF stem>.json (array of page strings).
 """
@@ -6,24 +6,34 @@ import hashlib
 import json
 import re
 from pathlib import Path
-import pypdfium2
+from pypdf import PdfReader
 
 root = Path(__file__).resolve().parents[1]
 documents, chunks = [], []
 subjects = {'5':'국어', '6':'도덕', '7':'사회', '8':'수학', '9':'과학', '10':'실과', '14':'영어'}
-for path in sorted((root / 'Rag').glob('*.pdf')):
-    reader = pypdfium2.PdfDocument(str(path))
+paths=sorted((root/'Rag').glob('*_초등.pdf'))+sorted((root/'Rag').glob('*유초등학교*.pdf'))
+cache=root/'.rag-cache'/'curriculum';cache.mkdir(parents=True,exist_ok=True)
+for path in paths:
+    print('Reading '+path.name,flush=True)
+    reader = PdfReader(path)
+    digest=hashlib.sha256(path.read_bytes()).hexdigest()
     doc_id = f'd{len(documents)+1}'
     match = re.search(r'별책(\d+)', path.name)
     subject = subjects[match[1]] if match else '정보'
     ocr_path = root / 'Rag' / 'ocr' / (path.stem + '.json')
     ocr = json.loads(ocr_path.read_text(encoding='utf-8')) if ocr_path.exists() else []
-    pages = [page.get_textpage().get_text_range().strip() for page in reader]
+    # pypdf respects the subset fonts' ToUnicode maps in the elementary excerpts.
+    # PDFium misdecodes Korean glyphs as mathematical symbols in those PDFs.
+    cached=cache/(digest+'.json')
+    if cached.exists():pages=json.loads(cached.read_text(encoding='utf8'))
+    elif ocr and len(ocr)==len(reader.pages):pages=ocr
+    else:pages = [(page.extract_text() or '').strip() for page in reader.pages]
     if sum(map(len, pages)) < 100:
         if len(ocr) != len(pages):
             raise RuntimeError(f'OCR required: {path.name} ({len(pages)} pages)')
         pages = ocr
-    documents.append(dict(id=doc_id, file=path.name, pages=len(pages), sha256=hashlib.sha256(path.read_bytes()).hexdigest(), ocr=bool(ocr)))
+    cached.write_text(json.dumps(pages,ensure_ascii=False),encoding='utf8')
+    documents.append(dict(id=doc_id, file=path.name, pages=len(pages), sha256=digest, ocr=bool(ocr)))
     for index, text in enumerate(pages):
         # The combined volume switches to the Information curriculum at this heading.
         if match and match[1] == '10' and text.startswith('공통 교육과정') and re.search(r'[–-]\s*정보\s*[–-]', text[:70]):
@@ -36,6 +46,8 @@ for path in sorted((root / 'Rag').glob('*.pdf')):
             if len(part) < 60:
                 continue
             codes = re.findall(r'\[(?:\d{1,2})[가-힣A-Za-z·⋅]+\d{2}-\d{2}\]', part)
+            if re.search(r'중학교|고등학교|중등|고등|중[·ㆍ⋅/]고|유치|유아',part):continue
+            if any(not re.match(r'\[[246][가-힣]',code) for code in codes):continue
             chunks.append(dict(id=f'{doc_id}-p{index+1}-{offset}', document=doc_id, subject=subject, page=index+1, codes=list(dict.fromkeys(codes)), text=part))
 index = {}
 for i, chunk in enumerate(chunks):

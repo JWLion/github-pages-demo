@@ -1,46 +1,36 @@
-export const SAMPLE_PLAN = `수업명: 국제 유가 변동이 우리 생활에 미치는 영향
-학교급: 고등학교
-교과: 사회
-단원: 국제 경제와 우리 생활
-주제: 국제 유가와 물가의 관계를 자료로 살펴보기
-수업 유형: 데이터 분석
-수업 방법: 질문, 모둠 토론, 발표
-활용할 AI 디지털 도구: 공공데이터 포털, 그래프 도구
-성취기준: 국제 경제 변화가 국내 생활에 미치는 영향을 자료에 근거하여 설명한다.
-평가 계획: 자료에 근거하여 국제 경제 변화의 영향을 설명한다.
-상: 자료 두 가지를 연결해 설명한다.
-중: 자료 한 가지에 근거해 설명한다.
-하: 자료에서 관찰한 변화를 말한다.
-차시: 1~2차시
-수업 시간: 각 45분
-도입: 국제 유가와 생활 속 가격 변화에 관한 뉴스를 보고 궁금한 점을 적는다.
-전개: 두 시기의 유가와 물가 그래프를 비교하고, 변화의 방향과 차이를 모둠별로 설명한다.
-전개: 자료에서 알 수 있는 사실과 추측을 구분하여 토론한다.
-마무리: 자료에 근거한 설명 한 문장과 남은 질문 한 가지를 작성한다.
-1차시 · 45분
-도입: 국제 유가와 생활 속 가격 변화에 관한 뉴스를 보고 궁금한 점을 적는다.
-전개: 두 시기의 유가와 물가 그래프를 비교한다.
-마무리: 자료에서 알 수 있는 사실을 한 문장으로 적는다.
-2차시 · 45분
-도입: 이전 차시에 남긴 질문을 다시 살펴본다.
-전개: 변화의 방향과 차이를 모둠별로 설명하고, 사실과 추측을 구분하여 토론한다.
-마무리: 자료에 근거한 설명 한 문장과 남은 질문 한 가지를 작성한다.`;
-
-export const SAMPLE_LAYOUT = {
-  title:'국제 유가 변동이 우리 생활에 미치는 영향',
-  identity:{ region:'', school:'', author:'', lessonTitle:'국제 유가 변동이 우리 생활에 미치는 영향', schoolLevel:'고등학교', subject:'사회', unit:'국제 경제와 우리 생활', topic:'국제 유가와 물가의 관계를 자료로 살펴보기', difficulty:'', lessonType:'데이터 분석', method:'질문, 모둠 토론, 발표', tools:'공공데이터 포털, 그래프 도구', sessions:'1~2차시', duration:'각 45분' },
-  objectives:[{ label:'성취기준', text:'국제 경제 변화가 국내 생활에 미치는 영향을 자료에 근거하여 설명한다.' }],
-  evaluation:[{ criterion:'자료에 근거하여 국제 경제 변화의 영향을 설명한다.', high:'자료 두 가지를 연결해 설명한다.', middle:'자료 한 가지에 근거해 설명한다.', low:'자료에서 관찰한 변화를 말한다.' }],
-  flow:[
-    { label:'1차시', duration:'45분', steps:[
-      { stage:'도입', content:'국제 유가와 생활 속 가격 변화에 관한 뉴스를 보고 궁금한 점을 적는다.', tool:'' },
-      { stage:'전개', content:'두 시기의 유가와 물가 그래프를 비교한다.', tool:'그래프 도구' },
-      { stage:'마무리', content:'자료에서 알 수 있는 사실을 한 문장으로 적는다.', tool:'' }
-    ] },
-    { label:'2차시', duration:'45분', steps:[
-      { stage:'도입', content:'이전 차시에 남긴 질문을 다시 살펴본다.', tool:'' },
-      { stage:'전개', content:'변화의 방향과 차이를 모둠별로 설명하고, 사실과 추측을 구분하여 토론한다.', tool:'공공데이터 포털' },
-      { stage:'마무리', content:'자료에 근거한 설명 한 문장과 남은 질문 한 가지를 작성한다.', tool:'' }
-    ] }
-  ], notes:[]
+// 체험용 예시. 업로드한 원문을 대신하거나 자동 입력하는 자료가 아닙니다.
+const title='차가운 컵 바깥의 물방울은 어디에서 왔을까요?';
+const objective='차가운 컵의 물방울을 관찰하고 관찰한 사실과 자신의 생각을 구분하여 설명한다.';
+const flow=[
+  {label:'1차시',duration:'40분',steps:[
+    {stage:'도입',content:'차가운 물이 담긴 투명한 컵을 보고 물방울이 생기는 곳을 예상한다.',tool:''},
+    {stage:'전개',content:'모둠별로 차가운 물을 담은 컵과 실온의 물을 담은 컵을 관찰한다. 컵 안과 바깥의 변화를 그림과 글로 기록한다.',tool:'태블릿 카메라'},
+    {stage:'마무리',content:'관찰한 사실 한 가지와 궁금한 점 한 가지를 나눈다.',tool:''}
+  ]},
+  {label:'2차시',duration:'40분',steps:[
+    {stage:'도입',content:'이전 시간의 관찰 기록과 질문을 다시 살펴본다.',tool:''},
+    {stage:'전개',content:'모둠별 기록을 비교하고 물방울이 어디에서 왔을지 토의한다. 교사의 설명을 듣고 자신의 생각을 다시 확인한다.',tool:'공유 게시판'},
+    {stage:'마무리',content:'관찰한 사실을 근거로 물방울이 생긴 까닭을 설명하고, 아직 헷갈리는 점을 적는다.',tool:''}
+  ]}
+];
+export const SAMPLE_LAYOUT={
+  title,identity:{region:'',school:'',author:'',lessonTitle:title,schoolLevel:'초등학교',subject:'과학',unit:'물의 상태 변화',topic:'차가운 컵 바깥의 물방울 관찰',difficulty:'',lessonType:'관찰 탐구',method:'관찰, 모둠 토의, 설명',tools:'태블릿 카메라, 공유 게시판',sessions:'1~2차시',duration:'각 40분'},
+  objectives:[{label:'학습 목표',text:objective}],
+  evaluation:[{criterion:'관찰을 근거로 물방울에 대한 생각을 설명한다.',high:'두 컵의 관찰 결과를 비교하여 설명한다.',middle:'한 가지 관찰 결과를 근거로 설명한다.',low:'관찰한 변화를 말한다.'}],flow,notes:[]
 };
+export const SAMPLE_PLAN=`수업명: ${title}
+학교급: 초등학교
+교과: 과학
+단원: 물의 상태 변화
+주제: 차가운 컵 바깥의 물방울 관찰
+수업 유형: 관찰 탐구
+수업 방법: 관찰, 모둠 토의, 설명
+활용할 AI 디지털 도구: 태블릿 카메라, 공유 게시판
+학습 목표: ${objective}
+평가 계획: ${SAMPLE_LAYOUT.evaluation[0].criterion}
+상: ${SAMPLE_LAYOUT.evaluation[0].high}
+중: ${SAMPLE_LAYOUT.evaluation[0].middle}
+하: ${SAMPLE_LAYOUT.evaluation[0].low}
+차시: 1~2차시
+수업 시간: 각 40분
+${flow.map(s=>`${s.label} · ${s.duration}\n${s.steps.map(t=>`${t.stage}: ${t.content}`).join('\n')}`).join('\n')}`;

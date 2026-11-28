@@ -1,13 +1,15 @@
 import corpus from './curriculum_data.js';
+import {isElementaryGrade} from '../elementary_scope.js';
 
 export const SUBJECTS = ['국어','도덕','사회','수학','과학','실과','영어','정보'];
 export const selectedSubjects = context => [...new Set((Array.isArray(context?.specialistTeachers) ? context.specialistTeachers : []).filter(s => SUBJECTS.includes(s)))];
 const documents = new Map(corpus.documents.map(doc => [doc.id,doc]));
 
 export function retrieveCurriculum(subject, query, grade = '', count = 3) {
-  if (!SUBJECTS.includes(subject)) return [];
+  if (!SUBJECTS.includes(subject)||(grade&&!isElementaryGrade(grade))) return [];
   const tokens = [...new Set((String(query).match(/[가-힣a-zA-Z]{2,}/g)||[]).map(t=>t.slice(0,2).toLowerCase()))].slice(0,120);
-  const level = /고등|고교/.test(grade) ? '12' : /중학|중학교/.test(grade) ? '9' : /초등/.test(grade) ? (/1|2/.test(grade) ? '2' : /3|4/.test(grade) ? '4' : '6') : '';
+  const number=Number(String(grade).match(/[1-6]/)?.[0]);
+  const level = number ? String(number<=2?2:number<=4?4:6) : '';
   const scores = new Map();
   for (const token of tokens) {
     const postings=corpus.index[token] || [];

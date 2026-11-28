@@ -5,6 +5,8 @@ import corpus from './curriculum_data.js';
 import {retrieveCurriculum,SUBJECTS,selectedSubjects} from './curriculum.js';
 import {mergeContextPatch} from '../context_assistant.js';
 import {groundContextResult} from './context_grounding.js';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 const env={OPENAI_API_KEY:'test',DEMO_ACCESS_CODE:'abcdefghijklmnop',ALLOWED_ORIGINS:'https://demo.github.io'};
 const plan='수업명: 환경과 에너지. 초등학교 5학년 학생들이 에너지 자료를 해석하고 문제 해결 방법을 토론합니다.';
 const call=(route,data)=>worker.fetch(new Request('https://worker.test/api/'+route,{method:'POST',headers:{Origin:env.ALLOWED_ORIGINS,'x-demo-access-code':env.DEMO_ACCESS_CODE},body:JSON.stringify(data)}),env);
@@ -13,6 +15,7 @@ const output=value=>Response.json({output:[{content:[{type:'output_text',text:JS
 test('all eight subjects retrieve real pages with achievement standards',()=>{
   assert.equal(corpus.documents.length,8);
   assert.equal(corpus.documents.filter(d=>d.ocr).length,1);
+  for(const doc of corpus.documents){const bytes=readFileSync(new URL('../Rag/'+doc.file,import.meta.url));assert.equal(createHash('sha256').update(bytes).digest('hex'),doc.sha256);}
   for(const subject of SUBJECTS){
     const sources=retrieveCurriculum(subject,'에너지 자료 해석 토론 환경 문제 해결','초등학교 5학년');
     assert.ok(sources.length>0,subject);
@@ -89,13 +92,15 @@ test('specialist agents receive their own curriculum and join shared conversatio
     return output({line:'단위를 모르겠어요.',signal:'질문'});
   };
   try {
-    const res=await call('simulate-stream',{plan,context:{grade:'초등학교 5학년',specialistTeachers:['수학','과학']},teacher:{name:'주교사'},students:[{id:'s1',name:'가상 학생',contextNote:'발표에 신중'}],point:{title:'에너지 데이터'},transcript:[]});
+    const script='여러분, 오늘은 에너지 자료의 가로축과 세로축의 단위를 먼저 살펴봅시다. '.repeat(8);
+    const res=await call('simulate-stream',{plan,context:{grade:'초등학교 5학년',specialistTeachers:['수학','과학']},teacher:{name:'주교사'},students:[{id:'s1',name:'가상 학생',contextNote:'발표에 신중'}],point:{title:'에너지 데이터'},transcript:[],opening:{script,completed:true}});
     const events=(await res.text()).trim().split('\n\n').map(s=>JSON.parse(s.slice(6)));
-    assert.deepEqual(events.filter(e=>e.type==='turn').map(e=>e.turn.speaker),['주교사','수학 교사','과학 교사','가상 학생']);
-    assert.equal(events[1].turn.sources.length,1);
-    assert.ok(received[1].data.curriculumSources.every(s=>s.subject==='수학'));
-    assert.ok(received[2].data.previous.some(t=>t.subject==='수학'));
-    assert.equal(received[3].data.student.contextNote,'발표에 신중');
-    assert.ok(received[3].data.previous.some(t=>t.subject==='과학'));
+    assert.deepEqual(events.filter(e=>e.type==='turn').map(e=>e.turn.speaker),['수학 교사','과학 교사','가상 학생']);
+    assert.equal(events[0].turn.sources.length,1);
+    assert.ok(received[0].data.curriculumSources.every(s=>s.subject==='수학'));
+    assert.ok(received[1].data.previous.some(t=>t.subject==='수학'));
+    assert.equal(received[2].data.student.contextNote,'발표에 신중');
+    assert.ok(received[2].data.previous.some(t=>t.subject==='과학'));
+    assert.ok(received.every(r=>r.data.lessonScript===script));
   } finally {globalThis.fetch=old;}
 });

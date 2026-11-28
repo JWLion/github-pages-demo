@@ -1,7 +1,8 @@
 import {mergeContextPatch} from './context_assistant.js';
+import {PERSONA_CRITERIA} from './persona_profile.js';
 
 export function createContextAssistant({api,getContext,setContext,render,toast,blobBase64}) {
-  const state = {open:false,busy:false,recording:false,reviewed:false,used:false,messages:[],questions:[],changes:[],draft:'',transcript:''};
+  const state = {open:false,busy:false,recording:false,reviewed:false,used:false,messages:[],questions:[],changes:[],draft:'',transcript:'',focusPersonaId:''};
   let recorder = null, stream = null, timer = null, discard = false;
   async function analyze(message, alreadyBusy=false) {
     if (state.busy && !alreadyBusy) return;
@@ -9,12 +10,13 @@ export function createContextAssistant({api,getContext,setContext,render,toast,b
     if (message) state.messages.push({role:'user',text:message});
     state.busy=true; state.open=true; state.draft=''; render();
     try {
-      const result = await api('context-assist',{context:getContext(),history,message});
+      const result = await api('context-assist',{context:getContext(),history,message,focusPersonaId:state.focusPersonaId});
       setContext(mergeContextPatch(getContext(),result));
       state.messages.push({role:'assistant',text:result.reply});
       state.questions=result.questions||[]; state.changes=result.updates||[];
       if (result.studentPersonas?.length) state.changes.push({field:'학생 페르소나',value:`${result.studentPersonas.length}명 구성`,sourceQuote:result.studentPersonas.map(p=>p.sourceQuote).join(' / ')});
       if (result.specialistTeachers?.length) state.changes.push({field:'추가 교사',value:result.specialistTeachers.join(', '),sourceQuote:'교사의 명시적 추가 요청'});
+      for(const u of result.personaUpdates||[]){const index=getContext().studentPersonas.findIndex(p=>p.id===u.personaId)+1;state.changes.push({field:`가상 학생 ${index} · ${PERSONA_CRITERIA.find(c=>c.id===u.field)?.label||u.field}`,value:u.value,sourceQuote:u.sourceQuote});}
       if (state.changes.length) {state.used=true; state.reviewed=false;}
     } catch(error) {
       state.messages.push({role:'assistant',text:`처리하지 못했습니다: ${error.message} 같은 답변을 다시 보내거나 입력란을 직접 수정해 주세요.`});
@@ -57,5 +59,5 @@ export function createContextAssistant({api,getContext,setContext,render,toast,b
       timer=setTimeout(()=>stop(),180000);render();
     } catch(error){stop(true);state.busy=false;render();toast(error.name==='NotAllowedError'?'마이크 권한을 허용해 주세요.':error.message);}
   }
-  return {state,audio,record,stop,send:()=>{if(state.draft.trim())void analyze(state.draft.trim());},toggle:()=>{state.open=!state.open;render();if(state.open&&!state.messages.length)void analyze('');}};
+  return {state,audio,record,stop,askPersona:id=>{if(state.busy||state.recording)return;state.focusPersonaId=id;void analyze('');},send:()=>{if(state.draft.trim())void analyze(state.draft.trim());},toggle:()=>{state.open=!state.open;render();if(state.open&&!state.messages.length)void analyze('');}};
 }

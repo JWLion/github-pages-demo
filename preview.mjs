@@ -15,6 +15,11 @@ const assets = new Map([
   ['/context_assistant.js', 'text/javascript; charset=utf-8'],
   ['/context_controller.js', 'text/javascript; charset=utf-8'],
   ['/context_stage.js', 'text/javascript; charset=utf-8'],
+  ['/elementary_scope.js', 'text/javascript; charset=utf-8'],
+  ['/case_sources.js', 'text/javascript; charset=utf-8'],
+  ['/persona_catalog.js', 'text/javascript; charset=utf-8'],
+  ['/persona_profile.js', 'text/javascript; charset=utf-8'],
+  ['/lesson_opening.js', 'text/javascript; charset=utf-8'],
   ['/proposal_stage.js', 'text/javascript; charset=utf-8']
 ]);
 for (const name of await readdir(path.join(root,'Rag')).catch(()=>[])) {
