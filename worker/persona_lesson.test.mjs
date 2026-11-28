@@ -68,12 +68,12 @@ test('opening uses selected lesson and teacher style; spoken script comes from a
   const old=globalThis.fetch;let speechCalls=0;
   globalThis.fetch=async(url,options)=>{
     const p=JSON.parse(options.body);assert.equal(p.store,false);
-    if(url.endsWith('/chat/completions')){speechCalls++;assert.equal(p.model,'gpt-audio-1.5');assert.equal(p.messages[1].content,script.trim());return Response.json({choices:[{finish_reason:'stop',message:{audio:{data:btoa('test wav'),transcript:script+' 질문을 생각해 보세요.'}}}]});}
+    if(url.endsWith('/chat/completions')){speechCalls++;assert.equal(p.model,'gpt-audio-1.5');assert.equal(p.audio.format,'mp3');assert.equal(p.messages[1].content,script.trim());return Response.json({choices:[{finish_reason:'stop',message:{audio:{data:btoa('test wav'),transcript:script+' 질문을 생각해 보세요.'}}}]});}
     const input=JSON.parse(p.input);assert.equal(input.context.teachingStyle,'질문하고 기다리기');assert.equal(input.point.title,'그래프 단위');return output({script});
   };
   try{
     const opening=await (await call('lesson-opening',{plan,context:{teachingStyle:'질문하고 기다리기'},teacher:{name:'주교사'},point:{title:'그래프 단위'}})).json();assert.equal(opening.script,script);
-    const speech=await (await call('lesson-speech',{script})).json();assert.equal(speech.mime,'audio/wav');assert.equal(speech.script,script+' 질문을 생각해 보세요.');assert.equal(speechCalls,1);
+    const speech=await (await call('lesson-speech',{script})).json();assert.equal(speech.mime,'audio/mpeg');assert.equal(speech.script,(script+' 질문을 생각해 보세요.').trim());assert.equal(speechCalls,1);
     assert.equal((await call('lesson-speech',{script:'너무 짧음'})).status,400);assert.equal(speechCalls,1);
   }finally{globalThis.fetch=old;}
 });

@@ -15,7 +15,7 @@ const fs=require('node:fs');
     const caseRef={sourceId:source.id,title:source.title,file:source.file,location:source.location,grades:source.grades,sourceQuote:source.text.slice(0,120),application:'모둠별로 관찰 기록을 비교하고 서로 질문합니다.'};
     const script='그래프의 가로축과 세로축을 살펴봅시다. 단위가 어떻게 다른지 생각해 보세요. '.repeat(24);
     const pcm=Buffer.alloc(8000*2*6),wav=Buffer.alloc(44+pcm.length);wav.write('RIFF');wav.writeUInt32LE(36+pcm.length,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(pcm.length,40);
-    await page.addInitScript(()=>{const NativeAudio=window.Audio;window.Audio=class extends NativeAudio{constructor(...args){super(...args);window.__lessonAudio=this;}};});
+    await page.addInitScript(()=>{const NativeAudio=window.Audio;window.__lessonAudios=[];window.Audio=class extends NativeAudio{constructor(...args){super(...args);window.__lessonAudios.push(this);if(!window.__lessonAudio)window.__lessonAudio=this;}};});
     await page.route('https://lesson-lab-demo-api.museon1004.workers.dev/**',async route=>{
       const name=new URL(route.request().url()).pathname.split('/').at(-1);
       let json={ok:true};
@@ -25,12 +25,12 @@ const fs=require('node:fs');
       if(name==='setup'){setupBody=route.request().postDataJSON();json={teacher:{name:'주교사',styleSummary:'질문하며 기다리기'},teachers:[{name:'수학 교사'}],students:[{id:'s1',name:'가상 학생',personaKeyword:'발표에 신중'}]};}
       if(name==='attention')json={points:[{id:'p1',title:'자료 읽기',reason:'단위 이해',questionToExplore:'단위를 이해하나요?',quote:''}]};
       if(name==='lesson-opening')json={script,targetSeconds:180};
-      if(name==='lesson-speech')json={base64:wav.toString('base64'),mime:'audio/wav',script};
+      if(name==='lesson-speech')json={base64:wav.toString('base64'),mime:'audio/wav',script:route.request().postDataJSON().script};
       if(name==='feedback')json={summary:'관찰 기록을 비교하는 방식을 참고합니다.',proposals:[{id:'p1',title:'관찰 기록을 비교하기',reason:'학생이 근거를 설명하도록 지원',expectedEffect:'생각을 설명할 기회',revision:'모둠별 관찰 결과를 비교합니다.',caseReferences:[caseRef]},{id:'p2',title:'추가 활동',reason:'선택 가능',expectedEffect:'탐색 확장',revision:'보류할 내용',caseReferences:[]}]};
       if(name==='proposal-discuss')json={reply:'먼저 짝과 2분 동안 기록을 비교하면 됩니다.',hasRevision:true,candidateRevision:'먼저 짝과 2분 동안 관찰 기록을 비교한 뒤 모둠에서 질문합니다.',caseReferences:[{...caseRef,application:'짝과 먼저 2분 동안 관찰 기록을 비교합니다.'}]};
       if(name==='final'){finalBody=route.request().postDataJSON();json={title:'물방울 관찰',revisedPlan:'학교급: 초등학교\n짝과 관찰 기록을 비교합니다.\n참고한 사례: '+source.file,changeLog:['짝과 관찰 기록 비교'],sessionExamples:[],studentOpinions:[],caseReferences:finalBody.approved.flatMap(p=>p.caseReferences)};}
       if(name==='simulate-stream'){
-        simulations++;const data=route.request().postDataJSON();assert.equal(data.opening.completed,true);assert.equal(data.opening.script,script);
+        simulations++;const data=route.request().postDataJSON();assert.equal(data.opening.completed,true);assert.equal(data.opening.script.replace(/\s/g,''),script.replace(/\s/g,''));
         const events=[{type:'turn',turn:{speaker:'수학 교사',role:'teacher',subject:'수학',text:'그래프의 단위를 비교해 봅시다.',meta:'교과융합',sources:[{file:'수학.pdf',page:10,text:'자료를 해석한다.',codes:['[6수01-01]']}]}},{type:'done'}];
         return route.fulfill({contentType:'text/event-stream',body:events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join('')});
       }
@@ -85,14 +85,16 @@ const fs=require('node:fs');
     assert.equal(setupBody.context.studentPersonas[0].traits.misconceptions,'가로축과 세로축의 단위를 혼동함');
     await page.locator('[data-action="start-simulation"]').click();
     await page.waitForFunction(()=>window.__lessonAudio&&!window.__lessonAudio.paused);
-    assert.equal(simulations,0);assert.ok((await page.locator('.lesson-script').textContent()).includes(script));
+    assert.equal(simulations,0);assert.ok((await page.locator('.lesson-script').textContent()).replace(/\s/g,'').includes(script.replace(/\s/g,'')));
+    assert.ok((await page.locator('.lesson-ready').textContent()).includes('모두 준비됐습니다'));
+    assert.equal(await page.evaluate(()=>window.__lessonAudio.playbackRate),1.15);
     await page.locator('.play-control').click();assert.ok(await page.evaluate(()=>window.__lessonAudio.paused));
     await page.locator('#direction').fill('가상 학생 1의 혼동을 더 살펴봐 주세요');await page.locator('[data-action="send-direction"]').click();
     assert.equal(simulations,0);assert.ok(await page.locator('[data-action="next-scene"]').isDisabled());
     const outLesson=path.resolve(__dirname,'../../output');fs.mkdirSync(outLesson,{recursive:true});await page.screenshot({path:path.join(outLesson,'lesson-opening.png')});
     await page.locator('.play-control').click();
     await page.locator('.curriculum-sources').first().waitFor();
-    assert.ok(simulations>=1);assert.ok(await page.evaluate(()=>window.__lessonAudio.ended));
+    assert.ok(simulations>=1);assert.ok(await page.evaluate(()=>window.__lessonAudios.every(a=>a.ended)));
     await page.locator('.play-control').click();
     assert.ok((await page.locator('.persona-tag').allTextContents()).some(t=>t.includes('수학')));
     await page.locator('.curriculum-sources summary').first().click();await page.screenshot({path:path.join(out,'simulation-curriculum.png')});

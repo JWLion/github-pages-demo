@@ -329,6 +329,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .lesson-script summary { font-size:13px; font-weight:700; cursor:pointer; color:#276f56; }
 .lesson-script > div { white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.95; margin-top:14px; }
 .lesson-error { color:#a33b2c; line-height:1.7; font-size:13px; }
+.lesson-ready { background:#e1f1e7; color:#246543; padding:11px 14px; border-radius:8px; font-size:13px; font-weight:650; }
+.lesson-preparing { color:#466b56; font-size:13px; line-height:1.7; }
+.lesson-preparing span { display:block; margin-top:4px; font-weight:650; }
 .context-audio { border-top:1px solid #d8e6de; padding-top:14px; margin-top:14px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .context-audio input { max-width:100%; font-size:12px; }
 .context-audio small { width:100%; }

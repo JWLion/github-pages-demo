@@ -35,7 +35,7 @@ const voice = { recognition:null, stream:null, chunks:[], discard:false, process
 let accessCode = '';
 const contextAssistant = createContextAssistant({api,getContext:()=>state.context,setContext:value=>{state.context=value;},render:()=>{if(state.stage===2){rerenderPreservingScroll();const messages=document.querySelector('.context-messages');if(messages)messages.scrollTop=messages.scrollHeight;}},toast,blobBase64});
 const speedSteps = [0.5, 0.8, 1.0, 1.2, 1.5];
-const lessonOpening=createLessonOpening({api,getPayload:()=>({plan:state.plan,context:state.context,teacher:state.teacher,point:{...state.points[state.pointIndex],teacherNote:state.attentionNote}}),onChange:()=>{if(state.stage===4){const slot=document.querySelector('#lesson-opening-slot');if(slot)slot.innerHTML=lessonOpening.markup();updatePlaybackUi();}},onPause:()=>{playback.playing=false;updatePlaybackUi();},onComplete:script=>{if(state.stage!==4)return;state.transcript.push({speaker:'주교사',role:'teacher',kind:'opening',text:script,meta:'약 3분 가상 수업'});if(playback.playing||playback.manualRequested)void pumpSimulation();}});
+const lessonOpening=createLessonOpening({api,getPayload:()=>({plan:state.plan,context:state.context,teacher:state.teacher,point:{...state.points[state.pointIndex],teacherNote:state.attentionNote}}),onChange:()=>{if(state.stage===4){const slot=document.querySelector('#lesson-opening-slot');if(slot)slot.innerHTML=lessonOpening.markup();updatePlaybackUi();}},onPause:()=>{playback.playing=false;updatePlaybackUi();},onReady:()=>{if(state.stage===4)toast('음성 수업이 모두 준비됐습니다.',false);},onComplete:script=>{if(state.stage!==4)return;state.transcript.push({speaker:'주교사',role:'teacher',kind:'opening',text:script,meta:'약 3분 가상 수업'});if(playback.playing||playback.manualRequested)void pumpSimulation();}});
 
 const stageLabels = { 2: '수업 맥락', 3: '주의 지점', 4: '시뮬레이션', 5: '교사 피드백', 6: '제안 확인', 7: '계획서 완성' };
 
@@ -55,7 +55,7 @@ async function api(route, data = {}, signal) {
     ...(route === 'health' ? {} : { body:JSON.stringify(data) })
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || `API 요청 실패 (HTTP ${response.status})`);
+  if (!response.ok) throw Object.assign(new Error(result.error || `API 요청 실패 (HTTP ${response.status})`),{retryable:result.retryable===true||response.status>=500||response.status===429});
   return result;
 }
 

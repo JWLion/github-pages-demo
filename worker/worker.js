@@ -314,7 +314,7 @@ export default {
       const result = await handleRoute(env, route, body, request.signal);
       return json(result, 200, cors);
     } catch (error) {
-      return json({ error:error.message || '요청을 처리하지 못했습니다.' }, 400, cors);
+      return json({ error:error.message || '요청을 처리하지 못했습니다.',retryable:error.retryable===true }, 400, cors);
     }
   }
 };
