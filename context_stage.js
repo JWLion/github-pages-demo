@@ -1,5 +1,7 @@
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
 
+import {renderContextAssistant, SUBJECTS} from './context_assistant.js';
+
 export function readContextForm(form) {
   const data = Object.fromEntries(new FormData(form));
   data.studentPersonas = [...form.querySelectorAll('[data-persona-card]')].map(card => ({
@@ -7,10 +9,11 @@ export function readContextForm(form) {
     keywords:[...card.querySelectorAll('[data-persona-keyword]:checked')].map(input => input.value),
     description:card.querySelector('[data-persona-description]')?.value.trim() || ''
   }));
+  data.specialistTeachers = [...form.querySelectorAll('[data-specialist]:checked')].map(input=>input.value);
   return data;
 }
 
-export function renderContextStage(context, keywordOptions) {
+export function renderContextStage(context, keywordOptions, assistant) {
   const c = context || {};
   const personas = Array.isArray(c.studentPersonas) ? c.studentPersonas : [];
   const option = (value, current) => `<option value="${esc(value)}" ${current === value ? 'selected' : ''}>${esc(value)}</option>`;
@@ -18,7 +21,8 @@ export function renderContextStage(context, keywordOptions) {
     <div class="stage-overline">STEP 02 · CONTEXT</div>
     <h2 class="stage-heading">이 수업의 맥락을 알려주세요</h2>
     <p class="stage-desc">교사의 수업 방식과 시뮬레이션에 등장할 가상 학생을 각각 설정할 수 있습니다.</p>
-    <form id="context-form">
+    ${renderContextAssistant(assistant)}
+    <form id="context-form"><fieldset class="context-fields" ${assistant.busy || assistant.recording ? 'disabled' : ''}>
       <div class="form-section"><h3><span class="section-number">01</span> 기본 정보</h3>
         <div class="field-grid">
           <div class="field"><label for="grade">학년 / 대상</label><input id="grade" name="grade" placeholder="예: 중학교 2학년" value="${esc(c.grade || '')}"></div>
@@ -35,10 +39,11 @@ export function renderContextStage(context, keywordOptions) {
         <div class="field"><label for="resources">활용 가능한 자원</label><input id="resources" name="resources" placeholder="예: 빔 프로젝터, 활동지" value="${esc(c.resources || '')}"></div>
       </div>
       <div class="form-section"><h3><span class="section-number">03</span> 교사 페르소나 설정</h3>
-        <p class="persona-help">평소 선생님의 스타일을 알려주세요.</p>
+        <p class="persona-help">평소 선생님의 스타일을 알려주세요. <strong>주교사는 이 도구를 사용하는 선생님입니다.</strong></p><div class="primary-teacher-label">주교사 · 나</div>
         <div class="field"><label for="teachingStyle">평소 수업 방식과 말투</label><textarea id="teachingStyle" name="teachingStyle" placeholder="예: 일상 사례로 시작하고, 질문을 통해 개념을 이끌어냅니다.">${esc(c.teachingStyle || '')}</textarea></div>
         <div class="field"><label for="teacherPriorities">수업에서 지키고 싶은 원칙</label><textarea id="teacherPriorities" name="teacherPriorities" placeholder="예: 학생이 직접 자료를 해석하도록 기다립니다.">${esc(c.teacherPriorities || '')}</textarea></div>
       </div>
+      <div class="form-section specialist-section"><h3>함께 참여할 교과 교사</h3><p class="persona-help">교과를 선택하면 해당 교육과정 자료를 참고하는 교사가 대화에 참여합니다. 여러 명을 함께 선택할 수 있습니다.</p><div class="specialist-options">${SUBJECTS.map(subject=>`<label class="specialist-choice"><input type="checkbox" data-specialist value="${esc(subject)}" ${(c.specialistTeachers||[]).includes(subject)?'checked':''}><span><strong>${esc(subject)} 교사</strong><small>성취기준 · 교과융합 관점</small></span></label>`).join('')}</div><p class="field-help">선택한 교사의 발화에서 참고한 문서와 PDF 쪽수를 볼 수 있습니다. 정보 교사는 공식 교육과정과 정보교육학회 자료를 함께 참고합니다.</p></div>
       <div class="form-section"><h3><span class="section-number">04</span> 학생 페르소나 설정</h3>
         <p class="persona-help">여기서 만든 가상 학생이 시뮬레이션에 등장합니다. 각 학생의 키워드를 고르고, 필요하면 특징을 자세히 적어 주세요.</p>
         <div class="field"><label for="studentContext">학급 전체의 사전지식과 참여 특성</label><textarea id="studentContext" name="studentContext" placeholder="예: 데이터 분석 경험은 적지만 사회 문제에 대한 관심은 높습니다.">${esc(c.studentContext || '')}</textarea><div class="field-help">실제 학생의 이름이나 민감한 개인정보는 입력하지 않아도 됩니다.</div></div>
@@ -50,6 +55,7 @@ export function renderContextStage(context, keywordOptions) {
         <button type="button" class="secondary add-persona" data-action="add-persona" ${personas.length >= 8 ? 'disabled' : ''}>+ 학생 페르소나 추가</button>
         <p class="field-help">시뮬레이션에는 최대 8명의 가상 학생을 설정할 수 있습니다.</p>
       </div>
-    </form>
-  </div><div class="panel-footer"><span class="footer-hint">입력 내용은 다음 단계의 시뮬레이션 조건이 됩니다.</span><button type="submit" form="context-form" class="primary">주의 지점 탐색하기 →</button></div>`;
+    </fieldset></form>
+    ${assistant.used ? `<label class="context-review"><input id="context-reviewed" type="checkbox" ${assistant.reviewed?'checked':''} ${assistant.busy||assistant.recording?'disabled':''}><span>자동 입력한 기본 정보·환경·교사·학생 설정을 검토했습니다.</span></label>` : ''}
+  </div><div class="panel-footer"><span class="footer-hint">입력 내용은 다음 단계의 시뮬레이션 조건이 됩니다.</span><button type="submit" form="context-form" class="primary" ${assistant.busy || assistant.recording || (assistant.used && !assistant.reviewed) ? 'disabled' : ''}>주의 지점 탐색하기 →</button></div>`;
 }

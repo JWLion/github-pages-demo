@@ -3,6 +3,7 @@ import { readContextForm, renderContextStage } from './context_stage.js';
 import { renderProposalStage } from './proposal_stage.js';
 import { SAMPLE_PLAN, SAMPLE_LAYOUT } from './sample_plan.js';
 import { API_BASE_URL } from './config.js';
+import {createContextAssistant} from './context_controller.js';
 
 const app = document.querySelector('#app');
 
@@ -17,7 +18,7 @@ const newPersona = () => ({ id:crypto.randomUUID(), keywords:[], description:'' 
 
 const state = {
   stage: 1, file: null, filename: '', plan: '', formattedBefore: null, originalPdfUrl:'', planMode: 'formatted', view: 'before',
-  context: { studentPersonas:[newPersona(), newPersona(), newPersona()] }, teacher: null, students: [], points: [], pointIndex: 0,
+  context: { studentPersonas:[newPersona(), newPersona(), newPersona()] }, teacher: null, teachers: [], students: [], points: [], pointIndex: 0,
   attentionNote: '', attentionNotes: {}, customPointDraft:'', transcript: [], feedback: '', feedbackTranscript: '', summary: '', proposals: [], decisions: {}, final: null,
   discussions:{}, selectedProposalId:'', discussionDrafts:{}, pendingRevision:{}, discussionBusy:false,
   demoSample:false
@@ -29,6 +30,7 @@ const playback = {
 };
 const voice = { recognition:null, stream:null, chunks:[], discard:false, processing:false, status:'마이크로 녹음한 음성은 OpenAI에서 전사하고, 원문 근거만 항목으로 정리합니다.' };
 let accessCode = '';
+const contextAssistant = createContextAssistant({api,plan:()=>state.plan,getContext:()=>state.context,setContext:value=>{state.context=value;},render:()=>{if(state.stage===2){rerenderPreservingScroll();const messages=document.querySelector('.context-messages');if(messages)messages.scrollTop=messages.scrollHeight;}},toast,blobBase64});
 const speedSteps = [0.5, 0.8, 1.0, 1.2, 1.5];
 
 const stageLabels = { 2: '수업 맥락', 3: '주의 지점', 4: '시뮬레이션', 5: '교사 피드백', 6: '제안 확인', 7: '계획서 완성' };
@@ -137,7 +139,7 @@ function renderSteps() {
 }
 
 function stageContent() {
-  if (state.stage === 2) return renderContextStage(state.context, personaKeywords);
+  if (state.stage === 2) return renderContextStage(state.context, personaKeywords, contextAssistant.state);
   if (state.stage === 3) return attentionStage();
   if (state.stage === 4) return simulationStage();
   if (state.stage === 5) return feedbackStage();
@@ -257,15 +259,16 @@ function renderPlanText() {
 
 function attentionStage() {
   const t = state.teacher;
-  return `<div class="stage-scroll"><div class="stage-overline">STEP 03 · EXPLORE</div><h2 class="stage-heading">어느 지점을 먼저 살펴볼까요?</h2><p class="stage-desc">체험판이 학생 반응을 살펴볼 지점을 예시로 제시합니다. 카드를 선택하면 왼쪽 원문이 표시됩니다.</p><div class="persona-row"><div class="mini-card"><b>교사 페르소나</b><p>${esc(truncate(t?.styleSummary, 100))}</p></div><div class="mini-card"><b>학생 관점 ${state.students.length}명</b><p>${esc(state.students.map(s => s.name).join(' · '))}</p></div></div><div class="attention-list">${state.points.map((p,i) => `<button type="button" class="attention-card ${state.pointIndex === i ? 'selected' : ''}" data-point="${i}"><div class="card-head"><span class="card-index">POINT ${String(i+1).padStart(2,'0')}</span><span class="selected-check">✓</span></div><h3>${esc(p.title)}</h3><p>${esc(p.reason)}</p><div class="quote">“${esc(truncate(p.quote, 105))}”</div></button>`).join('')}</div></div><div class="panel-footer"><button class="text-button" type="button" data-action="back-context">← 맥락 수정</button><button class="primary" type="button" data-action="start-simulation">선택한 지점 시뮬레이션 →</button></div>`;
+  return `<div class="stage-scroll"><div class="stage-overline">STEP 03 · EXPLORE</div><h2 class="stage-heading">어느 지점을 먼저 살펴볼까요?</h2><p class="stage-desc">체험판이 학생 반응을 살펴볼 지점을 예시로 제시합니다. 카드를 선택하면 왼쪽 원문이 표시됩니다.</p><div class="persona-row"><div class="mini-card"><b>주교사 · 나</b><p>${esc(truncate(t?.styleSummary, 100))}</p><p>${state.teachers.length ? '함께 참여: ' + esc(state.teachers.map(t=>t.name).join(' · ')) : ''}</p></div><div class="mini-card"><b>학생 관점 ${state.students.length}명</b><p>${esc(state.students.map(s => s.name).join(' · '))}</p></div></div><div class="attention-list">${state.points.map((p,i) => `<button type="button" class="attention-card ${state.pointIndex === i ? 'selected' : ''}" data-point="${i}"><div class="card-head"><span class="card-index">POINT ${String(i+1).padStart(2,'0')}</span><span class="selected-check">✓</span></div><h3>${esc(p.title)}</h3><p>${esc(p.reason)}</p><div class="quote">“${esc(truncate(p.quote, 105))}”</div></button>`).join('')}</div></div><div class="panel-footer"><button class="text-button" type="button" data-action="back-context">← 맥락 수정</button><button class="primary" type="button" data-action="start-simulation">선택한 지점 시뮬레이션 →</button></div>`;
 }
 
 function turnMarkup(turn) {
   const student = state.students.find(item => item.id === turn.studentId);
   const keywordText = student?.personaKeyword || student?.learningPreference || student?.priorKnowledge || '다양한 관점';
   const keywords = keywordText.split(' · ').map(value => value.trim()).filter(Boolean);
-  const tag = turn.role === 'student' ? `${keywords.slice(0, 3).map(value => `<span class="persona-tag">${esc(value)}</span>`).join('')}${keywords.length > 3 ? `<span class="persona-tag" title="${esc(keywordText)}">+${keywords.length - 3}</span>` : ''}` : '';
-  return `<div class="turn ${esc(turn.role)}"><div class="avatar">${turn.role === 'teacher' ? 'T' : esc(String(turn.speaker || '?')[0])}</div><div class="turn-inner"><div class="turn-name">${esc(turn.speaker)} <span class="role-label">· ${turn.role === 'teacher' ? '교사' : '학생'}</span>${tag}</div><div class="bubble">${esc(turn.text)}</div><div class="signal">${turn.role === 'teacher' ? '수업 의도' : '관찰 신호'} · ${esc(turn.meta)}</div></div></div>`;
+  const tag = turn.role === 'student' ? `${keywords.slice(0, 3).map(value => `<span class="persona-tag">${esc(value)}</span>`).join('')}${keywords.length > 3 ? `<span class="persona-tag" title="${esc(keywordText)}">+${keywords.length - 3}</span>` : ''}` : `<span class="persona-tag">${esc(turn.subject ? turn.subject+' · 교과융합' : '주교사 · 나')}</span>`;
+  const sources = turn.sources?.length ? `<details class="curriculum-sources"><summary>참고한 교육과정 ${turn.sources.length}개</summary>${turn.sources.map(s=>`<p><a href="./Rag/${encodeURIComponent(s.file)}#page=${Number(s.page)}" target="_blank" rel="noopener"><b>${esc(s.file)} · PDF ${Number(s.page)}쪽${s.ocr?' · 스캔 전사':''}</b></a><br>${esc(s.text)}</p>`).join('')}</details>` : '';
+  return `<div class="turn ${esc(turn.role)}"><div class="avatar">${turn.role === 'teacher' ? 'T' : esc(String(turn.speaker || '?')[0])}</div><div class="turn-inner"><div class="turn-name">${esc(turn.speaker)} <span class="role-label">· ${turn.role === 'teacher' ? '교사' : '학생'}</span>${tag}</div><div class="bubble">${esc(turn.text)}</div><div class="signal">${turn.role === 'teacher' ? '수업 의도' : '관찰 신호'} · ${esc(turn.meta)}</div>${sources}</div></div>`;
 }
 
 function simulationStage() {
@@ -343,6 +346,8 @@ async function upload() {
 }
 
 async function submitContext(form) {
+  if (contextAssistant.state.busy || contextAssistant.state.recording) return toast('맥락 정리를 마친 뒤 진행해 주세요.');
+  if (contextAssistant.state.used && !contextAssistant.state.reviewed) return toast('자동 입력된 내용을 검토하고 검토 완료를 표시해 주세요.');
   const values = readContextForm(form);
   if (!values.grade.trim() || !values.subject.trim()) return toast('학년과 과목·단원을 입력해 주세요.');
   state.context = values;
@@ -350,7 +355,7 @@ async function submitContext(form) {
   try {
     await logEvent('context_submitted', { context:values });
     const setup = await api('setup', { plan:state.plan, context:state.context });
-    state.teacher = setup.teacher; state.students = setup.students;
+    state.teacher = setup.teacher; state.teachers = setup.teachers || []; state.students = setup.students;
     const attention = await api('attention', { plan:state.plan, context:state.context, teacher:state.teacher, students:state.students });
     if (!attention.points?.length) throw new Error('주의 지점을 찾지 못했습니다. 다시 시도해 주세요.');
     state.points = attention.points; state.pointIndex = 0; state.attentionNote = ''; state.attentionNotes = {}; state.transcript = []; state.stage = 3; render();
@@ -622,12 +627,15 @@ function download() {
 }
 
 app.addEventListener('change', event => {
+  if (event.target.id === 'context-audio') {const file=event.target.files[0];event.target.value='';void contextAssistant.audio(file);}
+  if (event.target.id === 'context-reviewed') {contextAssistant.state.reviewed=event.target.checked;rerenderPreservingScroll();}
   if (event.target.id === 'file-input') setFile(event.target.files[0]);
   if (event.target.id === 'chat-speed') quietLog('simulation_speed_changed', { speed:playback.speed });
   if (event.target.closest('#context-form')) state.context = readContextForm(event.target.form);
 });
 
 app.addEventListener('input', event => {
+  if (event.target.id === 'context-message') contextAssistant.state.draft=event.target.value;
   if (event.target.id === 'access-code') accessCode = event.target.value.trim();
   if (event.target.id === 'feedback') state.feedback = event.target.value;
   if (event.target.id === 'proposal-question') state.discussionDrafts[state.selectedProposalId] = event.target.value;
@@ -663,6 +671,9 @@ app.addEventListener('click', event => {
   if (!action) return;
   quietLog('button_clicked', { action });
   if (action === 'home' || action === 'new') { event.preventDefault(); if (state.stage > 1 && !confirm('현재 작업을 지우고 새 계획서를 시작할까요?')) return; stopPlayback(true); stopVoiceRecording(true); location.reload(); }
+  else if (action === 'context-open') contextAssistant.toggle();
+  else if (action === 'context-send') contextAssistant.send();
+  else if (action === 'context-record') void contextAssistant.record();
   else if (action === 'remove-file') { state.file = null; render(); }
   else if (action === 'upload') upload();
   else if (action === 'sample') { state.file = null; void upload(); }
@@ -712,6 +723,6 @@ app.addEventListener('click', event => {
   else if (action === 'download') download();
 });
 
-window.addEventListener('pagehide', () => { stopPlayback(true); stopVoiceRecording(true); if (state.originalPdfUrl) URL.revokeObjectURL(state.originalPdfUrl); });
+window.addEventListener('pagehide', () => { contextAssistant.stop(true); stopPlayback(true); stopVoiceRecording(true); if (state.originalPdfUrl) URL.revokeObjectURL(state.originalPdfUrl); });
 
 render();

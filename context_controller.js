@@ -1,0 +1,61 @@
+import {mergeContextPatch} from './context_assistant.js';
+
+export function createContextAssistant({api,plan,getContext,setContext,render,toast,blobBase64}) {
+  const state = {open:false,busy:false,recording:false,reviewed:false,used:false,messages:[],questions:[],changes:[],draft:'',transcript:''};
+  let recorder = null, stream = null, timer = null, discard = false;
+  async function analyze(message, alreadyBusy=false) {
+    if (state.busy && !alreadyBusy) return;
+    const history = state.messages.slice(-24);
+    if (message) state.messages.push({role:'user',text:message});
+    state.busy=true; state.open=true; state.draft=''; render();
+    try {
+      const result = await api('context-assist',{plan:plan(),context:getContext(),history,message});
+      setContext(mergeContextPatch(getContext(),result));
+      state.messages.push({role:'assistant',text:result.reply});
+      state.questions=result.questions||[]; state.changes=result.updates||[];
+      if (result.studentPersonas?.length) state.changes.push({field:'학생 페르소나',value:`${result.studentPersonas.length}명 구성`,sourceQuote:result.studentPersonas.map(p=>p.sourceQuote).join(' / ')});
+      if (result.specialistTeachers?.length) state.changes.push({field:'추가 교사',value:result.specialistTeachers.join(', '),sourceQuote:'교사의 명시적 추가 요청'});
+      state.used=true; state.reviewed=false;
+    } catch(error) {
+      state.messages.push({role:'assistant',text:`처리하지 못했습니다: ${error.message} 같은 답변을 다시 보내거나 입력란을 직접 수정해 주세요.`});
+      state.draft=message; toast(error.message);
+    } finally {state.busy=false; render();}
+  }
+  async function audio(file) {
+    if (!file || state.busy) return;
+    if (!file.size || file.size>8*1024*1024) return toast('0~8MB 범위의 녹음 파일을 선택해 주세요.');
+    const ext = file.name?.split('.').at(-1)?.toLowerCase();
+    const mime = ({mp3:'audio/mpeg',mpeg:'audio/mpeg',mpga:'audio/mpeg',m4a:'audio/mp4',mp4:'audio/mp4',wav:'audio/wav',webm:'audio/webm',ogg:'audio/ogg',flac:'audio/flac'})[ext] || file.type;
+    state.busy=true;state.open=true;render();
+    try {
+      const result=await api('context-transcribe',{base64:await blobBase64(file),mime});
+      file=null;
+      state.transcript=result.transcript;
+      await analyze(result.transcript,true);
+    } catch(error) {toast(error.message); state.busy=false;render();}
+    finally {file=null;}
+  }
+  function stop(cancel=false) {
+    discard=cancel; clearTimeout(timer);
+    if(recorder?.state==='recording') recorder.stop();
+    stream?.getTracks().forEach(t=>t.stop());stream=null;recorder=null;state.recording=false;
+  }
+  async function record() {
+    if(state.recording) {stop();return;}
+    if(state.busy) return;
+    if(!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('마이크를 지원하는 Chrome 또는 Edge를 사용하거나 녹음 파일을 올려 주세요.');
+    state.busy=true;render();
+    try {
+      stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      const mimeType=['audio/webm','audio/mp4','audio/ogg'].find(t=>MediaRecorder.isTypeSupported(t));
+      const current=new MediaRecorder(stream,mimeType?{mimeType}:undefined);
+      recorder=current;discard=false;let chunks=[],size=0;
+      current.ondataavailable=e=>{if(e.data.size){chunks.push(e.data);size+=e.data.size;if(size>8*1024*1024) stop();}};
+      current.onstop=()=>{const blob=new Blob(chunks,{type:current.mimeType||'audio/webm'});chunks=[];state.recording=false;state.busy=false;if(discard){render();return;}void audio(blob);};
+      current.onerror=()=>{stop(true);toast('녹음을 진행하지 못했습니다. 파일 업로드를 사용해 주세요.');};
+      current.start(1000);state.recording=true;state.busy=false;
+      timer=setTimeout(()=>stop(),180000);render();
+    } catch(error){stop(true);state.busy=false;render();toast(error.name==='NotAllowedError'?'마이크 권한을 허용해 주세요.':error.message);}
+  }
+  return {state,audio,record,stop,send:()=>{if(state.draft.trim())void analyze(state.draft.trim());},toggle:()=>{state.open=!state.open;render();if(state.open&&!state.messages.length)void analyze('');}};
+}

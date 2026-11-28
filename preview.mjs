@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,12 +12,19 @@ const assets = new Map([
   ['/config.js', 'text/javascript; charset=utf-8'],
   ['/sample_plan.js', 'text/javascript; charset=utf-8'],
   ['/lesson_template.js', 'text/javascript; charset=utf-8'],
+  ['/context_assistant.js', 'text/javascript; charset=utf-8'],
+  ['/context_controller.js', 'text/javascript; charset=utf-8'],
   ['/context_stage.js', 'text/javascript; charset=utf-8'],
   ['/proposal_stage.js', 'text/javascript; charset=utf-8']
 ]);
+for (const name of await readdir(path.join(root,'Rag')).catch(()=>[])) {
+  if (name.toLowerCase().endsWith('.pdf')) assets.set(`/Rag/${name}`, 'application/pdf');
+}
 
 http.createServer(async (request, response) => {
-  const pathname = new URL(request.url, 'http://127.0.0.1').pathname;
+  let pathname;
+  try {pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);}
+  catch {response.writeHead(400);response.end();return;}
   const name = pathname === '/' ? '/index.html' : pathname;
   const type = assets.get(name);
   if (!['GET', 'HEAD'].includes(request.method) || !type) {
