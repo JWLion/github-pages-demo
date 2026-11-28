@@ -13,7 +13,7 @@ const fs=require('node:fs');
     await page.route('https://lesson-lab-demo-api.museon1004.workers.dev/**',async route=>{
       const name=new URL(route.request().url()).pathname.split('/').at(-1);
       let json={ok:true};
-      if(name==='context-assist'){assists++;json={reply:'학년과 기기를 정리했습니다. 교수법을 더 알려주세요.',questions:['평소 어떤 방식으로 설명하시나요?'],updates:[{field:'grade',value:'초등학교 5학년',sourceQuote:'초등학교 5학년'},{field:'subject',value:'과학 · 에너지',sourceQuote:'에너지'},{field:'devices',value:'모둠별 기기',sourceQuote:'모둠별 기기'}],studentPersonas:[],specialistTeachers:[]};}
+      if(name==='context-assist'){assists++;const data=route.request().postDataJSON();assert.equal('plan' in data,false);json={reply:'선생님이 말씀하신 내용을 확인합니다.',questions:['평소 어떤 방식으로 설명하시나요?'],updates:data.message?[{field:'grade',value:'초등학교 5학년',sourceQuote:'초등학교 5학년'},{field:'subject',value:'과학 · 에너지',sourceQuote:'과학 · 에너지'},{field:'devices',value:'모둠별 기기',sourceQuote:'모둠별 기기'}]:[],studentPersonas:[],specialistTeachers:[]};}
       if(name==='context-transcribe')json={transcript:'모둠별 기기를 씁니다.'};
       if(name==='setup'){setupBody=route.request().postDataJSON();json={teacher:{name:'주교사',styleSummary:'질문하며 기다리기'},teachers:[{name:'수학 교사'}],students:[{id:'s1',name:'가상 학생',personaKeyword:'발표에 신중'}]};}
       if(name==='attention')json={points:[{id:'p1',title:'자료 읽기',reason:'단위 이해',questionToExplore:'단위를 이해하나요?',quote:''}]};
@@ -28,6 +28,15 @@ const fs=require('node:fs');
     await page.locator('#teachingStyle').fill('기존 수업 방식은 그대로 유지');
     await page.locator('[data-specialist][value="수학"]').check();
     await page.locator('[data-action="context-open"]').click();
+    await page.locator('.context-message.assistant').waitFor();
+    assert.equal(await page.locator('#grade').inputValue(),'');
+    assert.equal(await page.locator('#subject').inputValue(),'');
+    assert.ok((await page.locator('.assistant-heading h3').textContent()).includes('[음성모드] 편하게 말로 알려주시면 제가 채워드릴게요'));
+    assert.ok((await page.locator('.assistant-heading p').textContent()).includes('(아래 칸에 직접 채우시는 것도 가능합니다)'));
+    const recordBox=await page.locator('[data-action="context-record"]').boundingBox(), sendBox=await page.locator('[data-action="context-send"]').boundingBox();
+    assert.ok(recordBox.x<sendBox.x);
+    await page.locator('#context-message').fill('초등학교 5학년 과학 · 에너지 수업이고 모둠별 기기를 씁니다.');
+    await page.locator('[data-action="context-send"]').click();
     await page.waitForFunction(()=>document.querySelector('#grade')?.value==='초등학교 5학년');
     assert.equal(await page.locator('#teachingStyle').inputValue(),'기존 수업 방식은 그대로 유지');
     assert.ok(await page.locator('[form="context-form"]').isDisabled());
@@ -56,7 +65,7 @@ const fs=require('node:fs');
     await page.locator('[data-action="back-attention"]').click();await page.locator('[data-action="back-context"]').click();
     await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(out,'context-mobile.png'),fullPage:true});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-    assert.equal(errors.length,0,errors.join('\n'));assert.equal(assists,3);
+    assert.equal(errors.length,0,errors.join('\n'));assert.equal(assists,4);
     console.log('UI passed: conversation, audio, preserved edits, review gate, teacher selection, source display, mobile width.');
   } finally {await browser.close();server.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

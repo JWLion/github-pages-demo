@@ -1,5 +1,6 @@
 import { groundDraftLayout } from './source_grounding.js';
 import { curriculumTeachers, retrieveCurriculum, selectedSubjects, SUBJECTS } from './curriculum.js';
+import { groundContextResult } from './context_grounding.js';
 
 // 저장소, 파일 시스템, 쿠키, 로그를 사용하지 않는 체험용 API.
 const string = { type:'string' };
@@ -116,21 +117,25 @@ async function transcribe(env, body, signal) {
 }
 
 async function assistContext(env, body, signal) {
-  const plan = limit(body.plan), context = body.context || {};
-  if (plan.length < 30) throw new Error('수업계획서 초안을 먼저 업로드해 주세요.');
-  const history = (Array.isArray(body.history) ? body.history : []).slice(-24).map(m => ({role:m.role === 'user' ? 'user' : 'assistant', text:limit(m.text,18000)}));
+  const context = body.context || {};
+  const teacherHistory = (Array.isArray(body.history) ? body.history : []).filter(m=>m.role==='user').slice(-24).map(m => ({text:limit(m.text,18000)}));
   const message = limit(body.message,18000).trim();
-  const evidence = [plan,...history.filter(m=>m.role==='user').map(m=>m.text),message].join('\n').replace(/\s+/g,' ');
-  const result = await agent(env,'context',`교사와 수업 맥락을 함께 작성하는 면담 에이전트입니다. 현재 입력값을 존중하며 최신 교사 답변과 계획서에 확인되는 내용만 updates로 변경하세요. 추측으로 학생 수, 기기, 교수법을 채우지 마세요. 변경 없는 항목은 반환하지 마세요. 허용 field: grade,subject,duration,classSize,wifi,devices,resources,teachingStyle,teacherPriorities,studentContext. wifi 값은 사용 가능/제한적/사용 어려움, devices는 학생 개인 기기/모둠별 기기/교사 기기만/기기 없음 중 하나입니다. sourceQuote는 반드시 계획서 또는 교사의 말에서 연속된 문구를 정확히 복사하세요. 기존 주관식 내용을 최신 답변으로 보완하되 의미를 보존하세요. 학생 페르소나 변경을 요청하거나 특징을 설명한 경우에만 studentPersonas에 전체 목록을 1~8명으로 제안하세요. 각 학생에 설명의 근거 sourceQuote를 포함하세요. 가상 학생의 이름이나 성향을 근거 없이 만들어 채우지 마세요. specialistTeachers는 교사가 명시적으로 추가를 요청한 교과만 반환하세요(국어,도덕,사회,수학,과학,실과,영어,정보). reply에는 정리한 내용을 간단히 알려주세요. questions에는 아직 부족한 기본정보, 환경, 교수법, 학생의 사전지식/어려움/참여 방식 중 가장 중요한 구체적인 질문 2~3개를 제시하세요. 이미 답한 질문을 반복하지 마세요. 충분하면 questions는 빈 배열로 하고 직접 검토를 안내하세요. 교사가 모른다거나 생략하려는 내용은 확정하지 않고 비워두세요.`,{plan,context,history,message},3600,signal);
-  const supported = item => typeof item.sourceQuote === 'string' && item.sourceQuote.trim().length >= 2 && evidence.replace(/\s+/g,'').includes(item.sourceQuote.replace(/\s+/g,''));
-  const fields = ['grade','subject','duration','classSize','wifi','devices','resources','teachingStyle','teacherPriorities','studentContext'];
-  const updates = (result.updates || []).filter(u=>fields.includes(u.field)&&supported(u)&&typeof u.value==='string'&&u.value.trim()).filter(u=>u.field!=='wifi'||['사용 가능','제한적','사용 어려움'].includes(u.value)).filter(u=>u.field!=='devices'||['학생 개인 기기','모둠별 기기','교사 기기만','기기 없음'].includes(u.value));
-  const personas = result.studentPersonas || [];
-  const keywords = ['사례로 이해','질문이 많음','발표에 신중','시각 자료 선호','토론 선호','혼자 탐구','사전지식 부족','사전지식 풍부','실생활 연결','근거를 따짐'];
-  const studentPersonas = personas.length && personas.length<=8 && personas.every(supported) ? personas.map(p=>({...p,keywords:(p.keywords||[]).filter(k=>keywords.includes(k))})) : [];
-  const teacherEvidence=[...history.filter(m=>m.role==='user').map(m=>m.text),message].join('\n').replace(/\s+/g,' ');
-  const specialistTeachers = (result.specialistTeachers||[]).filter(supported).filter(t=>teacherEvidence.replace(/\s+/g,'').includes(t.sourceQuote.replace(/\s+/g,''))).map(t=>t.subject).filter(s=>SUBJECTS.includes(s));
-  return {reply:result.reply,questions:(result.questions||[]).slice(0,3),updates,studentPersonas,specialistTeachers};
+  if (!message) return {
+    reply:'선생님이 말씀하시거나 직접 입력하신 내용으로만 맥락을 채웁니다. 편하게 수업 상황을 알려주세요.',
+    questions:[['grade','몇 학년을 대상으로 하나요?'],['subject','어떤 과목과 주제를 가르치시나요?'],['classSize','학생은 몇 명인가요?'],['devices','학생들이 사용할 수 있는 기기는 무엇인가요?'],['teachingStyle','평소 선생님은 어떻게 수업하시나요?'],['studentContext','학생들의 사전지식이나 도움이 필요한 점을 알려주세요.']].filter(([key])=>!context[key]).slice(0,3).map(([,question])=>question),
+    updates:[],studentPersonas:[],specialistTeachers:[]
+  };
+  const result = await agent(env,'context',`교사가 직접 말한 내용을 입력란에 옮기는 면담 도우미입니다.
+유일한 새 입력 근거는 최신 교사 발화 message입니다. 계획서, AI 답변, 일반적 추측으로 값을 채우지 마세요. 현재 context는 보존할 입력값이며 새 값을 만드는 근거가 아닙니다. 과거 teacherHistory는 대화 이해와 이미 명시된 학생 목록을 유지하는 데만 사용하세요. 최신 발화의 정정을 우선하세요.
+updates는 message에 명시된 정보만 포함합니다. sourceQuote는 message의 연속 문구를 그대로 복사하고, value도 그 구절에 실제로 포함된 문구를 그대로 복사하세요. 요약하며 새 내용을 덧붙이거나 학년·대상·인원을 추정하지 마세요. 기존 값을 변경할 이유가 없다면 해당 항목을 반환하지 마세요.
+예외적으로 wifi와 devices는 교사가 명확하게 설명한 환경만 기존 선택지로 분류할 수 있습니다. wifi: 사용 가능/제한적/사용 어려움. devices: 학생 개인 기기/모둠별 기기/교사 기기만/기기 없음. 모호하면 질문하고 비워 두세요.
+학생 설정을 요청하거나 학생 특성을 설명한 경우에만 studentPersonas 전체 목록을 1~8명으로 반환하세요. description은 교사가 말한 학생 특징을 그대로 복사하고, keywords는 교사가 명시한 키워드만 선택하세요. 각 sourceQuote는 message 또는 teacherHistory에서 정확히 복사하세요. 필요할 것 같은 지원이나 성향을 추가하지 마세요.
+specialistTeachers는 최신 message에서 교사가 명시적으로 추가해 달라고 요청한 교과만 반환하세요. 교과를 추측하거나 다른 교과로 대체하지 마세요.
+questions에는 교사가 아직 말하지 않은 기본정보·환경·교수법·학생 특성 중 중요한 질문 2~3개를 제시하세요. 이미 답했거나 생략하고 싶다고 한 질문을 반복하지 마세요. 충분하면 빈 배열을 반환하세요.`,{context,teacherHistory,message},3600,signal);
+  const grounded = groundContextResult(result,message,teacherHistory,SUBJECTS);
+  const changed = grounded.updates.length + grounded.studentPersonas.length + grounded.specialistTeachers.length;
+  const reply = changed ? '선생님이 말씀하신 내용에서 확인된 항목을 아래에 반영했습니다. 직접 검토하고 수정해 주세요.' : '새로 반영할 내용이 확인되지 않았습니다. 더 구체적으로 말씀하시거나 아래 칸을 직접 채워 주세요.';
+  return {reply,questions:(result.questions||[]).slice(0,3),...grounded};
 }
 
 async function simulate(env, body, emit, signal) {

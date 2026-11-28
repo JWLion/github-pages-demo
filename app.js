@@ -30,7 +30,7 @@ const playback = {
 };
 const voice = { recognition:null, stream:null, chunks:[], discard:false, processing:false, status:'마이크로 녹음한 음성은 OpenAI에서 전사하고, 원문 근거만 항목으로 정리합니다.' };
 let accessCode = '';
-const contextAssistant = createContextAssistant({api,plan:()=>state.plan,getContext:()=>state.context,setContext:value=>{state.context=value;},render:()=>{if(state.stage===2){rerenderPreservingScroll();const messages=document.querySelector('.context-messages');if(messages)messages.scrollTop=messages.scrollHeight;}},toast,blobBase64});
+const contextAssistant = createContextAssistant({api,getContext:()=>state.context,setContext:value=>{state.context=value;},render:()=>{if(state.stage===2){rerenderPreservingScroll();const messages=document.querySelector('.context-messages');if(messages)messages.scrollTop=messages.scrollHeight;}},toast,blobBase64});
 const speedSteps = [0.5, 0.8, 1.0, 1.2, 1.5];
 
 const stageLabels = { 2: '수업 맥락', 3: '주의 지점', 4: '시뮬레이션', 5: '교사 피드백', 6: '제안 확인', 7: '계획서 완성' };
