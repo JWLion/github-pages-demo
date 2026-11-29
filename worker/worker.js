@@ -7,6 +7,7 @@ import {assertElementaryContext,assertElementaryPlan,ELEMENTARY_INSTRUCTION} fro
 import {retrieveCases,caseSources,groundCaseReferences,CASE_INSTRUCTION} from './cases.js';
 import {PERSONA_KEYWORDS} from '../persona_keywords.js';
 import {teachingEvidence,unsupportedTools,isRepeated,revisionRequirements,finalEvidence,checkCoverage,compact,DIALOGUE_REVIEW_INSTRUCTION} from './validation.js';
+import {SUBJECT_PERSPECTIVES,INTEGRATION_INSTRUCTION,INTEGRATION_REVIEW_INSTRUCTION,integrationIssue,checkIntegrationReview} from './integration_perspectives.js';
 
 // 저장소, 파일 시스템, 쿠키, 로그를 사용하지 않는 체험용 API.
 const string = { type:'string' };
@@ -21,7 +22,8 @@ const schemas = {
   lessonOpening:obj({script:string}),
   lessonReview:obj({approved:boolean,issues:arr(string)}),
   dialogueReview:obj({approved:boolean,reason:string}),
-  specialistFeedback:obj({line:string,intention:string,sourceIds:arr(string),location:string,planQuote:string}),
+  integrationReview:obj({approved:boolean,addsLearning:boolean,distinctFromPrevious:boolean,subjectGrounded:boolean,baselineQuote:string,addedThinkingQuote:string,reason:string}),
+  specialistFeedback:obj({line:string,intention:string,sourceIds:arr(string),location:string,planQuote:string,cognition:obj({concept:string,thinking:string,contribution:string,question:string})}),
   finalReview:obj({checks:arr(obj({requestId:string,status:{type:'string',enum:['reflected','missing','conflict','not_applicable']},evidenceIds:arr(string),reason:string})),issues:arr(string)}),
   specialistTurn:obj({line:string,intention:string,sourceIds:arr(string)}),
   layout:obj({
@@ -70,7 +72,7 @@ async function openAI(env, payload, signal) {
 }
 
 async function agent(env, name, instruction, data, maxOutput = 2000, signal) {
-  const review=['lessonReview','dialogueReview','finalReview'].includes(name);
+  const review=['lessonReview','dialogueReview','integrationReview','finalReview'].includes(name);
   const model=review?(env.OPENAI_REVIEW_MODEL||'gpt-4.1-mini'):name==='lessonOpening'?(env.OPENAI_LESSON_MODEL||'gpt-4.1-mini'):name==='final'?(env.OPENAI_FINAL_MODEL||'gpt-4.1-mini'):name==='specialistFeedback'?(env.OPENAI_REVIEW_MODEL||'gpt-4.1-mini'):(env.OPENAI_MODEL||'gpt-4o-mini');
   const result = await openAI(env, {
     model,
@@ -172,7 +174,10 @@ questions에는 누락된 personaCriteria 중 usage가 질문하기인 항목을
 
 async function reviewTurn(env,body,candidate,previous,signal){
   if(isRepeated(candidate.text,previous))return {approved:false,reason:'앞서 나온 반응과 중복됩니다. 새로운 질문이나 관점을 제시하세요.'};
-  return agent(env,'dialogueReview',DIALOGUE_REVIEW_INSTRUCTION,{plan:limit(body.plan),context:body.context,point:body.point,lessonScript:body.opening?.script,lessonScripts:body.lessonScripts,studentReactions:body.transcript,persona:body.students?.find(s=>s.id===candidate.studentId),direction:body.direction,previous,candidate},900,signal);
+  const specialist=candidate.role==='teacher'&&Boolean(SUBJECT_PERSPECTIVES[candidate.subject]);
+  if(specialist){const issue=integrationIssue(candidate,limit(body.plan),previous);if(issue)return {approved:false,reason:issue};}
+  const review=await agent(env,specialist?'integrationReview':'dialogueReview',specialist?INTEGRATION_REVIEW_INSTRUCTION:DIALOGUE_REVIEW_INSTRUCTION,{plan:limit(body.plan),context:body.context,point:body.point,lessonScript:body.opening?.script,lessonScripts:body.lessonScripts,studentReactions:body.transcript,persona:body.students?.find(s=>s.id===candidate.studentId),direction:body.direction,previous,candidate,...(specialist?{subjectPerspective:SUBJECT_PERSPECTIVES[candidate.subject],curriculumSources:candidate.sources}:{})},specialist?1700:900,signal);
+  return specialist?checkIntegrationReview(review,body,candidate):review;
 }
 
 async function simulate(env, body, emit, signal) {
@@ -202,19 +207,21 @@ async function simulate(env, body, emit, signal) {
 async function integrationFeedback(env,body,signal){
   const plan=limit(body.plan),context=body.context||{},previous=(body.history||[]).slice(-32),turns=[];
   for(const subject of selectedSubjects(context)){
-    const sources=retrieveCurriculum(subject,`${context.subject||''} ${body.direction||''} ${plan.slice(0,5000)}`,context.grade);
+    const subjectPerspective=SUBJECT_PERSPECTIVES[subject];
+    const sources=retrieveCurriculum(subject,`${context.subject||''} ${body.direction||''} ${subjectPerspective.concepts} ${subjectPerspective.thinking} ${plan.slice(0,5000)}`,context.grade);
     let correction='';
     for(let attempt=0;attempt<3;attempt++){
-      const response=await agent(env,'specialistFeedback',`당신은 ${subject} 교과 교사입니다. 초등 융합수업 관점에서 현재 지도안의 어느 부분이 중요한지 평가하세요. planQuote에는 planAnchors의 한 문구를 그대로 복사하고 location에는 차시·활동 위치를 적으세요. 여러 위치의 문구를 합쳐 하나의 인용으로 만들지 마세요. 해당 부분의 목표-활동-평가 연결, 학생 반응에서 드러난 문제, 본인 교과와의 연결 중 새로운 핵심 한 가지에 집중해 2~4문장으로 실천 가능한 피드백을 주세요. 이전 교사 의견을 반복하지 마세요. direction 질문에 응답하고, 실제로 본 수업만 본 것으로 말하세요. 추가 도구를 이미 확보한 것처럼 가정하지 마세요. 교육과정은 제공된 curriculumSources에서만 인용하고 sourceIds에는 사용한 id만 담으세요. 첫 평가에서는 한 가지 구체적인 관점을 제시하세요. 이미 평가했고 새로 기여할 의견이 없으면 line은 빈 문자열입니다.`,{plan,planAnchors:plan.split(/\n+|(?<=[.!?。])\s+/).filter(s=>s.trim()).map(s=>s.slice(0,900)),context,studentReactions:body.transcript,lessonScripts:body.lessonScripts,previous:[...previous,...turns],direction:body.direction,curriculumSources:sources,correction},1600,signal);
-      if(!response.line?.trim()){if(!previous.some(t=>t.subject===subject)){correction='첫 교과 평가입니다. 지도안의 한 부분에서 도움이 될 구체적인 평가를 line에 작성하세요.';continue;}break;}
+      const response=await agent(env,'specialistFeedback',INTEGRATION_INSTRUCTION,{subject,subjectPerspective,plan,planAnchors:plan.split(/\n+|(?<=[.!?。])\s+/).filter(s=>s.trim()).map(s=>s.slice(0,900)),context,studentReactions:body.transcript,lessonScripts:body.lessonScripts,previous:[...previous,...turns],direction:body.direction,curriculumSources:sources,correction},2400,signal);
+      if(!response.line?.trim())break;
       if(!compact(response.planQuote)||!compact(plan).includes(compact(response.planQuote))){correction='planQuote를 원문에 실제 있는 문구로 바꾸세요.';continue;}
-      const turn={speaker:`${subject} 교사`,role:'teacher',teacherId:`subject-${subject}`,subject,text:response.line,meta:response.intention,location:response.location,planQuote:response.planQuote,sources:sources.filter(s=>response.sourceIds?.includes(s.id))};
+      const turn={speaker:`${subject} 교사`,role:'teacher',teacherId:`subject-${subject}`,subject,text:response.line,meta:response.intention,location:response.location,planQuote:response.planQuote,cognition:response.cognition,sources:sources.filter(s=>response.sourceIds?.includes(s.id))};
       const review=await reviewTurn(env,body,turn,[...previous,...turns],signal);
       if(review.approved){turn.validation='품질 검토 완료';turns.push(turn);break;}
       correction=review.reason;
     }
   }
-  return {turns,notice:turns.length?'지도안 근거와 대화 품질을 검토한 의견입니다.':'반복되지 않는 추가 의견이 확인되지 않았습니다. 다른 교과나 구체적인 질문을 선택해 보세요.'};
+  const skipped=selectedSubjects(context).filter(subject=>!turns.some(t=>t.subject===subject));
+  return {turns,notice:turns.length?`현재 수업·앞선 의견과 비교해 교과별 새로운 배움을 검토했습니다.${skipped.length?' '+skipped.join('·')+' 교사는 새롭게 더할 관점이 확인되지 않아 이번 의견에서 제외했습니다.':''}`:'현재 수업이나 앞선 의견과 구별되는 교과 관점이 확인되지 않았습니다. 다른 교과나 구체적인 질문을 선택해 보세요.'};
 }
 
 async function handleRoute(env, route, body, signal) {

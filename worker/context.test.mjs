@@ -87,9 +87,9 @@ test('integration evaluation gives selected teachers their own curriculum and re
   const old=globalThis.fetch;const received=[];
   globalThis.fetch=async(_,options)=>{
     const p=JSON.parse(options.body),data=JSON.parse(p.input); received.push({schema:p.text.format.name,data});
-    if(p.text.format.name==='dialogueReview')return output({approved:true,reason:'교과별 새 관점'});
+    if(p.text.format.name==='integrationReview')return output({approved:true,addsLearning:true,distinctFromPrevious:true,subjectGrounded:true,baselineQuote:data.candidate.planQuote,addedThinkingQuote:data.candidate.text,reason:'교과별 새 관점'});
     assert.equal(p.text.format.name,'specialistFeedback');const subject=data.curriculumSources[0].subject;
-    return output({line:subject==='수학'?'자료의 수치를 비교하고 차이를 설명해 보세요.':'에너지를 절약할 수 있는 방법과 근거를 연결해 보세요.',intention:'융합',location:'자료 해석',planQuote:'에너지 자료를 해석하고 문제 해결 방법을 토론합니다.',sourceIds:[data.curriculumSources[0].id,'invented']});
+    return output({line:subject==='수학'?'자료의 수치를 비교하고 차이를 설명해 보세요.':'에너지를 절약할 수 있는 방법과 근거를 연결해 보세요.',intention:'융합',location:'자료 해석',planQuote:'에너지 자료를 해석하고 문제 해결 방법을 토론합니다.',sourceIds:[data.curriculumSources[0].id,'invented'],cognition:subject==='수학'?{concept:'단위',thinking:'같은 단위로 비교',contribution:'자료 읽기에 단위를 맞추는 기준 추가',question:'시간이 다르면 수치를 바로 비교해도 될까요?'}:{concept:'원인과 결과',thinking:'설명을 확인할 증거 구분',contribution:'효과의 추측을 확인 가능한 증거와 구별',question:'그 방법의 효과를 확인하려면 무엇이 같아야 할까요?'}});
   };
   try {
     const script='여러분, 오늘은 에너지 자료의 가로축과 세로축의 단위를 먼저 살펴봅시다. '.repeat(8);

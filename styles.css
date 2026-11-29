@@ -349,6 +349,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .integration-quote { display:block; width:100%; text-align:left; border:0; border-left:3px solid #91bda0; background:#f0f7f1; padding:12px; font-size:13px; line-height:1.7; color:#466450; margin:10px 0 18px; }
 .integration-quote small { display:block; color:#7b8f80; margin-top:6px; }
 .integration-status { color:#567961; line-height:1.7; font-size:13px; }
+.integration-cognition { margin:14px 0 0; padding:16px; background:#f4f8f6; border:1px solid #dbe8df; border-radius:12px; overflow-wrap:anywhere; }
+.integration-cognition h4 { margin:0 0 12px; color:#28624b; font-size:15px; }
+.integration-cognition dl { margin:0; font-size:13px; line-height:1.7; }
+.integration-cognition dl > div { margin-top:9px; }
+.integration-cognition dt { color:#456454; font-weight:700; }
+.integration-cognition dd { margin:2px 0 0; color:#32463b; }
+.integration-question { margin:14px 0 0; padding-top:12px; border-top:1px solid #dbe8df; font-size:14px; line-height:1.7; }
+.integration-question strong { display:block; color:#28624b; margin-bottom:4px; }
 .final-validation { margin:20px 0; padding:13px; border:1px solid #d2e5d7; background:#f1f8f3; border-radius:10px; font-size:12px; line-height:1.7; }
 .final-validation summary { cursor:pointer; font-weight:700; color:#286b46; }
 @media(max-width:760px) { .simulation-chat .chat-head .master-instruction { font-size:16px; } .simulation-chat { max-height:420px; overflow:auto; } .workspace-top .steps { max-width:100%; overflow:auto; } }
