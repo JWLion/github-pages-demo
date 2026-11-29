@@ -83,24 +83,22 @@ test('personas retain only spoken traits and ambiguous environment claims are le
   assert.deepEqual(r.updates,[]);assert.equal(r.studentPersonas[0].description,quote);assert.deepEqual(r.studentPersonas[0].keywords,[]);
 });
 
-test('specialist agents receive their own curriculum and join shared conversation',async()=>{
+test('integration evaluation gives selected teachers their own curriculum and reviewed feedback',async()=>{
   const old=globalThis.fetch;const received=[];
   globalThis.fetch=async(_,options)=>{
     const p=JSON.parse(options.body),data=JSON.parse(p.input); received.push({schema:p.text.format.name,data});
-    if(p.text.format.name==='teacherTurn')return output({line:'자료를 읽어볼까요?',intention:'관찰'});
-    if(p.text.format.name==='specialistTurn')return output({line:'자료의 수치를 비교해 보세요.',intention:'융합',sourceIds:[data.curriculumSources[0].id,'invented']});
-    return output({line:'단위를 모르겠어요.',signal:'질문'});
+    if(p.text.format.name==='dialogueReview')return output({approved:true,reason:'교과별 새 관점'});
+    assert.equal(p.text.format.name,'specialistFeedback');const subject=data.curriculumSources[0].subject;
+    return output({line:subject==='수학'?'자료의 수치를 비교하고 차이를 설명해 보세요.':'에너지를 절약할 수 있는 방법과 근거를 연결해 보세요.',intention:'융합',location:'자료 해석',planQuote:'에너지 자료를 해석하고 문제 해결 방법을 토론합니다.',sourceIds:[data.curriculumSources[0].id,'invented']});
   };
   try {
     const script='여러분, 오늘은 에너지 자료의 가로축과 세로축의 단위를 먼저 살펴봅시다. '.repeat(8);
-    const res=await call('simulate-stream',{plan,context:{grade:'초등학교 5학년',specialistTeachers:['수학','과학']},teacher:{name:'주교사'},students:[{id:'s1',name:'가상 학생',contextNote:'발표에 신중'}],point:{title:'에너지 데이터'},transcript:[],opening:{script,completed:true}});
-    const events=(await res.text()).trim().split('\n\n').map(s=>JSON.parse(s.slice(6)));
-    assert.deepEqual(events.filter(e=>e.type==='turn').map(e=>e.turn.speaker),['수학 교사','과학 교사','가상 학생']);
-    assert.equal(events[0].turn.sources.length,1);
-    assert.ok(received[0].data.curriculumSources.every(s=>s.subject==='수학'));
-    assert.ok(received[1].data.previous.some(t=>t.subject==='수학'));
-    assert.equal(received[2].data.student.contextNote,'발표에 신중');
-    assert.ok(received[2].data.previous.some(t=>t.subject==='과학'));
-    assert.ok(received.every(r=>r.data.lessonScript===script));
+    const res=await call('integration-feedback',{plan,context:{grade:'초등학교 5학년',specialistTeachers:['수학','과학']},transcript:[{role:'student',text:'단위를 모르겠어요.'}],lessonScripts:[script]});
+    assert.equal(res.status,200);const {turns}=await res.json();
+    assert.deepEqual(turns.map(t=>t.speaker),['수학 교사','과학 교사']);assert.equal(turns[0].sources.length,1);
+    const generations=received.filter(r=>r.schema==='specialistFeedback');
+    assert.ok(generations[0].data.curriculumSources.every(s=>s.subject==='수학'));
+    assert.ok(generations[1].data.previous.some(t=>t.subject==='수학'));
+    assert.ok(received.every(r=>r.data.lessonScripts[0]===script));
   } finally {globalThis.fetch=old;}
 });

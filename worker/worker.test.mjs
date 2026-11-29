@@ -56,18 +56,18 @@ test('audio is transcribed then organized from quoted source only', async () => 
   } finally { globalThis.fetch = original; }
 });
 
-test('simulation streams separate teacher and student turns', async () => {
+test('simulation streams reviewed student reactions only', async () => {
   const original = globalThis.fetch;
   globalThis.fetch = async (_, options) => {
     const name = JSON.parse(options.body).text.format.name;
-    return response(JSON.stringify(name === 'teacherTurn' ? { line:'자료에서 무엇이 보이나요?', intention:'관찰 유도' } : { line:'축의 단위가 헷갈려요.', signal:'자료 읽기 질문' }));
+    return response(JSON.stringify(name === 'dialogueReview' ? { approved:true, reason:'구체적 질문' } : { line:'축의 단위가 헷갈려요.', signal:'자료 읽기 질문' }));
   };
   try {
     const result = await call('/api/simulate-stream', { plan:'수업명: 물의 순환. 물의 변화를 자료로 살펴보는 수업입니다.', context:{}, teacher:{ name:'교사' }, students:[{ id:'s1', name:'김수현' }], point:{ id:'p1' }, transcript:[{role:'student',text:'질문이 있어요.'}],opening:{script:'물의 순환을 자료와 함께 관찰해 봅시다. '.repeat(10),completed:true} });
     assert.equal(result.status, 200);
     const events = (await result.text()).trim().split('\n\n').map(line => JSON.parse(line.slice(6)));
-    assert.deepEqual(events.map(item => item.type), ['turn','turn','done']);
-    assert.equal(events[1].turn.studentId, 's1');
+    assert.deepEqual(events.map(item => item.type), ['turn','done']);
+    assert.equal(events[0].turn.studentId, 's1');assert.equal(events[0].turn.validation,'품질 검토 완료');
   } finally { globalThis.fetch = original; }
 });
 
@@ -87,6 +87,7 @@ test('teacher feedback, discussion, and approved final changes remain distinct',
       assert.equal(data.approved.length, 1);
       return response(JSON.stringify({ title:'물의 순환', revisedPlan:revised, changeLog:['자료 안내'], sessionExamples:[{ session:'1차시', example:'물방울 관찰', teachingUse:'도입에서 사용' }], studentOpinions:[{ studentId:'s1', name:'김수현', bullets:['축이 헷갈린다고 질문했다.'] }] }));
     }
+    if(name==='finalReview'){const data=JSON.parse(input.input);return response(JSON.stringify({checks:data.requirements.map(r=>({requestId:r.id,status:'reflected',evidenceIds:[data.evidence.find(e=>e.text.includes(r.source==='교사 피드백'?'물방울을 관찰한다.':'축과 단위를 먼저 확인한다.')).id],reason:'본문 반영'})),issues:[]}));}
     if (name === 'layout') return response(JSON.stringify({ title:'물의 순환', identity:{ region:'', school:'', author:'', lessonTitle:'물의 순환', schoolLevel:'', subject:'', unit:'', topic:'', difficulty:'', lessonType:'', method:'', tools:'', sessions:'', duration:'' }, objectives:[], evaluation:[], flow:[], notes:[] }));
     throw Error(`unexpected model call ${name}`);
   };

@@ -6,7 +6,14 @@ import {cleanTraits} from './persona_profile.js';
 export function mergeContextPatch(current, result) {
   const next = {...current};
   for (const update of result.updates || []) if (Object.hasOwn(CONTEXT_FIELDS,update.field)) next[update.field] = update.value;
-  if (result.studentPersonas?.length) next.studentPersonas = result.studentPersonas.slice(0,8).map((p,i) => ({id:current.studentPersonas?.[i]?.id || crypto.randomUUID(),keywords:p.keywords || [],description:p.description || '',traits:{...cleanTraits(current.studentPersonas?.[i]?.traits),...cleanTraits(p.traits)}}));
+  if (result.studentPersonas?.length) {
+    next.studentPersonas=(current.studentPersonas||[]).map(p=>({...p,keywords:[...(p.keywords||[])],traits:cleanTraits(p.traits)}));
+    result.studentPersonas.slice(0,8).forEach((p,i)=>{
+      const old=next.studentPersonas[i]||{};
+      const descriptions=[old.description,p.description].filter(Boolean);
+      next.studentPersonas[i]={...old,id:old.id||crypto.randomUUID(),keywords:[...new Set([...(old.keywords||[]),...(p.keywords||[])])],description:[...new Set(descriptions)].join('\n'),traits:{...cleanTraits(old.traits),...cleanTraits(p.traits)}};
+    });
+  }
   if(result.personaUpdates?.length) next.studentPersonas=(next.studentPersonas||[]).map(p=>({...p,traits:{...cleanTraits(p.traits),...cleanTraits(Object.fromEntries(result.personaUpdates.filter(u=>u.personaId===p.id).map(u=>[u.field,u.value])))}}));
   if (result.specialistTeachers?.length) next.specialistTeachers = [...new Set([...(current.specialistTeachers || []),...result.specialistTeachers.filter(s=>SUBJECTS.includes(s))])];
   return next;
@@ -16,7 +23,8 @@ export function renderContextAssistant(a) {
   return `<section class="context-assistant" aria-label="음성으로 수업 맥락 채우기"><div class="assistant-heading"><div><h3>[음성모드] 편하게 말로 알려주시면 제가 채워드릴게요</h3><p>수업 상황을 편하게 이야기하면 아래 입력란을 정리하고, 필요한 내용을 더 물어봅니다.<br>(아래 칸에 직접 채우시는 것도 가능합니다)</p></div><button type="button" class="secondary" data-action="context-open" ${a.busy || a.recording ? 'disabled' : ''}>${a.open ? '대화 접기' : '대화 시작'}</button></div>
     ${a.open ? `<div class="context-messages" aria-live="polite">${a.messages.map(m=>`<div class="context-message ${m.role}"><b>${m.role==='user'?'선생님':'맥락 도우미'}</b><p>${esc(m.text)}</p></div>`).join('')}${a.busy?'<p role="status">선생님이 말씀해 주신 내용을 살펴보고 있어요…</p>':''}</div>
     ${a.focusPersonaId?'<p class="field-help">지금은 선택한 가상 학생의 특성을 채우고 있습니다. <button type="button" class="text-button" data-action="context-general">학급 전체 대화로 돌아가기</button></p>':''}
-    ${a.questions.length?`<div class="context-questions"><b>조금 더 알려주세요</b><ul>${a.questions.map(q=>`<li>${esc(q)}</li>`).join('')}</ul></div>`:''}
+    <p class="context-rounds">추가 질문 ${a.questionRounds||0} / 3회 · 지금까지 알려주신 내용은 유지됩니다. 모르는 항목은 비워 두고 진행해도 됩니다.</p>
+    ${a.questions.length?`<div class="context-questions"><b>조금 더 알려주세요</b><ul>${a.questions.map(q=>`<li>${esc(q)}</li>`).join('')}</ul></div>`:a.questionRounds>=3?'<p class="context-rounds">추가 질문을 마쳤습니다. 주어진 정보만으로 진행하며, 필요하면 아래에서 직접 수정할 수 있습니다.</p>':''}
     <label for="context-message">수업 상황 또는 질문에 대한 답변</label><textarea id="context-message" maxlength="18000" placeholder="예: 초등 5학년 24명이고, 모둠마다 태블릿이 있어요. 발표를 어려워하는 학생의 반응을 보고 싶어요." ${a.busy||a.recording?'disabled':''}>${esc(a.draft)}</textarea>
     <div class="context-assistant-actions"><button type="button" class="secondary" data-action="context-record" ${a.busy?'disabled':''}>${a.recording?'■ 녹음 종료':'🎙 말로 답하기'}</button><button type="button" class="primary" data-action="context-send" ${a.busy||a.recording?'disabled':''}>보내고 자동 채우기</button></div>`:''}
     <div class="context-audio"><label class="file-label" for="context-audio">녹음 파일 업로드</label><input id="context-audio" type="file" accept=".mp3,.m4a,.mp4,.wav,.webm,.ogg,.flac,.mpeg,.mpga" ${a.busy||a.recording?'disabled':''}><small>MP3, M4A, WAV 등 · 최대 8MB. 음성을 전사한 뒤 입력란을 채웁니다.</small></div>

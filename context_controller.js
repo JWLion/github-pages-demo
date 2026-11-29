@@ -2,7 +2,7 @@ import {mergeContextPatch} from './context_assistant.js';
 import {PERSONA_CRITERIA} from './persona_profile.js';
 
 export function createContextAssistant({api,getContext,setContext,render,toast,blobBase64}) {
-  const state = {open:false,busy:false,recording:false,reviewed:false,used:false,messages:[],questions:[],changes:[],draft:'',transcript:'',focusPersonaId:''};
+  const state = {open:false,busy:false,recording:false,reviewed:false,used:false,messages:[],questions:[],changes:[],draft:'',transcript:'',focusPersonaId:'',questionRounds:0};
   let recorder = null, stream = null, timer = null, discard = false;
   async function analyze(message, alreadyBusy=false) {
     if (state.busy && !alreadyBusy) return;
@@ -10,10 +10,12 @@ export function createContextAssistant({api,getContext,setContext,render,toast,b
     if (message) state.messages.push({role:'user',text:message});
     state.busy=true; state.open=true; state.draft=''; render();
     try {
-      const result = await api('context-assist',{context:getContext(),history,message,focusPersonaId:state.focusPersonaId});
+      const result = await api('context-assist',{context:getContext(),history,message,focusPersonaId:state.focusPersonaId,questionRounds:state.questionRounds,currentQuestions:state.questions});
       setContext(mergeContextPatch(getContext(),result));
-      state.messages.push({role:'assistant',text:result.reply});
-      state.questions=result.questions||[]; state.changes=result.updates||[];
+      state.questions=state.questionRounds>=3?[]:result.questions||[];
+      if(state.questions.length)state.questionRounds=Math.min(3,state.questionRounds+1);
+      state.messages.push({role:'assistant',text:result.reply,questions:state.questions});
+      state.changes=result.updates||[];
       if (result.studentPersonas?.length) state.changes.push({field:'학생 페르소나',value:`${result.studentPersonas.length}명 구성`,sourceQuote:result.studentPersonas.map(p=>p.sourceQuote).join(' / ')});
       if (result.specialistTeachers?.length) state.changes.push({field:'추가 교사',value:result.specialistTeachers.join(', '),sourceQuote:'교사의 명시적 추가 요청'});
       for(const u of result.personaUpdates||[]){const index=getContext().studentPersonas.findIndex(p=>p.id===u.personaId)+1;state.changes.push({field:`가상 학생 ${index} · ${PERSONA_CRITERIA.find(c=>c.id===u.field)?.label||u.field}`,value:u.value,sourceQuote:u.sourceQuote});}

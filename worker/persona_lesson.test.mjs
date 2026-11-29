@@ -54,13 +54,13 @@ test('agent setup preserves supplied traits and leaves unspecified student facts
 test('reaction generation is gated by completed opening and carries evolving student memory',async()=>{
   const old=globalThis.fetch;let calls=0;
   const simulationState={knowledge:[{concept:'단위',status:'혼동',evidence:'아직 두 축을 혼동함'}],emotion:'궁금함',memory:'단위를 물었음'};
-  globalThis.fetch=async(_,options)=>{calls++;const p=JSON.parse(options.body),data=JSON.parse(p.input);assert.equal(data.lessonScript,script);if(p.text.format.name==='teacherTurn')return output({line:'단위를 다시 설명할게요.',intention:'오해 확인'});assert.equal(data.student.traits.misconceptions,'축을 혼동함');assert.deepEqual(data.student.simulationState,simulationState);return output({line:'가로축이 시간인가요?',signal:'단위 질문',simulationState});};
+  globalThis.fetch=async(_,options)=>{calls++;const p=JSON.parse(options.body),data=JSON.parse(p.input);assert.equal(data.lessonScript,script);if(p.text.format.name==='dialogueReview')return output({approved:true,reason:'새로운 학습 질문'});assert.equal(data.student.traits.misconceptions,'축을 혼동함');assert.deepEqual(data.student.simulationState,simulationState);return output({line:calls===1?'가로축이 시간인가요?':'세로축의 숫자가 커지면 에너지를 더 많이 쓴 건가요?',signal:'단위 질문',simulationState});};
   try{
     const body={plan,context:{},teacher:{name:'주교사'},students:[{id:'s1',name:'가상 학생 1',traits:{misconceptions:'축을 혼동함'},simulationState}],point:{title:'자료 해석'},transcript:[]};
     assert.equal((await call('simulate',body)).status,400);assert.equal(calls,0);
     const r=await (await call('simulate',{...body,opening:{script,completed:true}})).json();
     assert.equal(r.turns.length,1);assert.equal(r.turns[0].role,'student');assert.deepEqual(r.turns[0].simulationState,simulationState);
-    const next=await (await call('simulate',{...body,opening:{script,completed:true},transcript:r.turns})).json();assert.equal(next.turns[0].role,'teacher');assert.equal(next.turns[1].role,'student');
+    const next=await (await call('simulate',{...body,opening:{script,completed:true},transcript:r.turns})).json();assert.equal(next.turns.length,1);assert.equal(next.turns[0].role,'student');
   }finally{globalThis.fetch=old;}
 });
 
@@ -69,10 +69,10 @@ test('opening uses selected lesson and teacher style; spoken script comes from a
   globalThis.fetch=async(url,options)=>{
     const p=JSON.parse(options.body);assert.equal(p.store,false);
     if(url.endsWith('/chat/completions')){speechCalls++;assert.equal(p.model,'gpt-audio-1.5');assert.equal(p.audio.format,'mp3');assert.equal(p.messages[1].content,script.trim());return Response.json({choices:[{finish_reason:'stop',message:{audio:{data:btoa('test wav'),transcript:script+' 질문을 생각해 보세요.'}}}]});}
-    const input=JSON.parse(p.input);assert.equal(input.context.teachingStyle,'질문하고 기다리기');assert.equal(input.point.title,'그래프 단위');return output({script});
+    const input=JSON.parse(p.input);assert.equal(input.context.teachingStyle,'질문하고 기다리기');if(p.text.format.name==='lessonReview')return output({approved:true,issues:[]});assert.equal(input.point.title,'그래프 단위');return output({script});
   };
   try{
-    const opening=await (await call('lesson-opening',{plan,context:{teachingStyle:'질문하고 기다리기'},teacher:{name:'주교사'},point:{title:'그래프 단위'}})).json();assert.equal(opening.script,script);
+    const opening=await (await call('lesson-opening',{plan,context:{teachingStyle:'질문하고 기다리기'},teacher:{name:'주교사'},point:{title:'그래프 단위'}})).json();assert.equal(opening.script,script.trim());assert.equal(opening.validated,true);
     const speech=await (await call('lesson-speech',{script})).json();assert.equal(speech.mime,'audio/mpeg');assert.equal(speech.script,(script+' 질문을 생각해 보세요.').trim());assert.equal(speechCalls,1);
     assert.equal((await call('lesson-speech',{script:'너무 짧음'})).status,400);assert.equal(speechCalls,1);
   }finally{globalThis.fetch=old;}

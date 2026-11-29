@@ -3,7 +3,7 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import worker from '../worker/worker.js';
-import {SAMPLE_PLAN} from '../sample_plan.js';
+import {SAMPLE_PLAN,SAMPLE_LAYOUT} from '../sample_plan.js';
 const key=process.env.OPENAI_API_KEY || (await readFile(process.argv[2],'utf8')).match(/sk-[A-Za-z0-9_-]+/)?.[0];
 if(!key)throw new Error('OpenAI key is required');
 const env={OPENAI_API_KEY:key,DEMO_ACCESS_CODE:'local-test-only-code',ALLOWED_ORIGINS:'https://demo.github.io',OPENAI_MODEL:'gpt-4o-mini'};
@@ -13,7 +13,10 @@ assert.ok(result.updates.length>=3);assert.ok(result.updates.some(u=>u.field==='
 const context=Object.fromEntries(result.updates.map(u=>[u.field,u.value]));context.specialistTeachers=['수학'];context.studentPersonas=result.studentPersonas;
 const setup=await call('setup',{plan:SAMPLE_PLAN,context});
 // Text-only API smoke test; live-persona-lesson.mjs also verifies the real audio.
-const opening=await call('lesson-opening',{plan:SAMPLE_PLAN,context,teacher:setup.teacher,point:{title:'유가 그래프 자료 해석'}});
-const simulation=await call('simulate',{plan:SAMPLE_PLAN,context,teacher:setup.teacher,students:setup.students,point:{title:'유가 그래프 자료 해석',questionToExplore:'축 단위가 낯선 학생의 이해를 도울 방법'},transcript:[],opening:{script:opening.script,completed:true}});
-assert.ok(simulation.turns.some(t=>t.subject==='수학'&&t.sources.length));
-console.log(JSON.stringify({contextFields:result.updates.map(u=>u.field),followups:result.questions.length,studentCount:setup.students.length,speakers:simulation.turns.map(t=>t.speaker),citations:simulation.turns.filter(t=>t.subject).map(t=>t.sources.map(s=>({subject:s.subject,page:s.page,codes:s.codes})))},null,2));
+const point={title:'물방울 관찰',quote:SAMPLE_LAYOUT.flow[0].steps[0].content};
+const opening=await call('lesson-opening',{plan:SAMPLE_PLAN,context,teacher:setup.teacher,point});
+const simulation=await call('simulate',{plan:SAMPLE_PLAN,context,teacher:setup.teacher,students:setup.students,point,transcript:[],opening:{script:opening.script,completed:true,skipped:true}});
+assert.ok(simulation.turns.length&&simulation.turns.every(t=>t.role==='student'));
+const integration=await call('integration-feedback',{plan:SAMPLE_PLAN,context,transcript:simulation.turns,lessonScripts:[{script:opening.script}],history:[]});
+assert.ok(integration.turns.some(t=>t.subject==='수학'&&t.sources.length));
+console.log(JSON.stringify({contextFields:result.updates.map(u=>u.field),followups:result.questions.length,studentCount:setup.students.length,speakers:simulation.turns.map(t=>t.speaker),citations:integration.turns.map(t=>t.sources.map(s=>({subject:s.subject,page:s.page,codes:s.codes})))},null,2));

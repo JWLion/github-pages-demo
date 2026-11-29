@@ -9,6 +9,15 @@ test('stopping preparation discards late results and never starts reactions',asy
   assert.equal(calls,1);assert.equal(opening.state.script,'');assert.equal(completed,0);assert.equal(opening.state.completed,false);
 });
 
+test('unverified scripts are retried visibly; skipping prepared text cancels audio and completes once',async()=>{
+  let drafts=0,resolveAudio,completions=0;const statuses=[];
+  const opening=createLessonOpening({retryDelayMs:1,api:async(route,body)=>{
+    if(route==='lesson-opening'){drafts++;if(drafts<3)throw Object.assign(Error('검증 후 다시 생성'),{retryable:true,issues:['없는 도구 제거']});assert.deepEqual(body.previousIssues,['없는 도구 제거']);return {script:'검증된 수업 문장입니다. '.repeat(30),validationNote:'원문 검토 완료'};}
+    return new Promise(r=>resolveAudio=r);
+  },getPayload:()=>({}),onChange:()=>statuses.push(opening.state.progressMessage),onPause:()=>{},onComplete:()=>completions++});
+  try{assert.equal(opening.skip(),false);const pending=opening.resume();for(let i=0;i<100&&!resolveAudio;i++)await new Promise(r=>setTimeout(r,2));assert.ok(resolveAudio,opening.state.error);assert.equal(drafts,3);assert.ok(statuses.some(s=>s.includes('다시 생성')));assert.equal(opening.skip(),true);assert.equal(opening.state.skipped,true);assert.equal(completions,1);assert.equal(opening.skip(),false);resolveAudio({base64:btoa('late'),script:'늦은 음성'});await pending;assert.equal(completions,1);assert.match(opening.state.script,/검증된 수업/);assert.equal(opening.state.completed,true);}finally{opening.dispose();}
+});
+
 test('speech segments preserve lesson text and are bounded at sentence boundaries',()=>{
   const script=('관찰한 사실과 생각을 구분해 봅시다. 차가운 컵의 물방울은 어디에서 왔을까요?\n\n').repeat(32);
   const parts=splitLessonScript(script);

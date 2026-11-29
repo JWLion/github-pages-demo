@@ -79,8 +79,9 @@ test('feedback and discussion use real excerpts; final receives only references 
       assert.equal('lessonCases' in data,false);
       assert.equal(data.approved.length,finalRequests===1?1:0);
       if(data.approved.length){assert.equal(data.approved[0].caseReferences.length,1);assert.equal(data.approved[0].caseReferences[0].file,selected.file);}
-      return output({title:'토론',revisedPlan:plan,changeLog:[],sessionExamples:[],studentOpinions:[]});
+      return output({title:'토론',revisedPlan:plan+'\n짝과 근거를 한 가지씩 설명한 다음 모둠에서 질문한다.',changeLog:[],sessionExamples:[],studentOpinions:[]});
     }
+    if(name==='finalReview')return output({checks:data.requirements.map(r=>({requestId:r.id,status:'reflected',evidenceIds:[data.evidence.find(e=>e.text.includes('짝과 근거를 한 가지씩')).id],reason:'질문 기회 반영'})),issues:[]});
     if(name==='layout')return output({title:'토론',identity:{schoolLevel:'초등학교'},objectives:[],evaluation:[],flow:[],notes:[]});
     throw Error('Unexpected request '+name);
   };

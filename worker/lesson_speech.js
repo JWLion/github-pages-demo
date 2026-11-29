@@ -1,3 +1,4 @@
+import {teachingEvidence,unsupportedTools} from './validation.js';
 // Audio and its spoken transcript are returned together, never written to storage.
 export async function generateLessonSpeech(env,body,signal){
   const script=String(body.script||'').trim();
@@ -13,5 +14,6 @@ export async function generateLessonSpeech(env,body,signal){
   const choice=result.choices?.[0],audio=choice?.message?.audio;
   if(choice?.finish_reason==='length'||!audio?.data||!audio?.transcript?.trim()||audio.transcript.length<script.length*.75)throw retryableError('음성 구간이 끝까지 생성되지 않았습니다. 이 구간만 다시 준비합니다.');
   if(audio.data.length>8*1024*1024)throw retryableError('음성 구간의 크기가 너무 큽니다. 이 구간만 다시 준비합니다.');
+  if(unsupportedTools(audio.transcript,teachingEvidence(script)).length)throw retryableError('음성 전사에서 대본에 없는 도구가 언급되어 이 구간을 다시 준비합니다.');
   return {base64:audio.data,mime:'audio/mpeg',script:audio.transcript.trim(),provider:'OpenAI'};
 }

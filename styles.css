@@ -332,6 +332,26 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .lesson-ready { background:#e1f1e7; color:#246543; padding:11px 14px; border-radius:8px; font-size:13px; font-weight:650; }
 .lesson-preparing { color:#466b56; font-size:13px; line-height:1.7; }
 .lesson-preparing span { display:block; margin-top:4px; font-weight:650; }
+.lesson-skip-row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:12px 0; }
+.lesson-skip-row small,.validated-turn { color:#5c7c67; font-size:11px; }
+.context-rounds { padding:10px 12px; color:#355e46; background:#edf5ef; border-radius:8px; font-size:12px; line-height:1.6; }
+.simulation-chat .chat-head .master-instruction { color:#206d50; font-size:16px; font-weight:750; line-height:1.65; margin:7px 0; }
+.simulation-chat .chat-head .master-intervention-hint { font-size:12px; color:#466b56; font-weight:650; line-height:1.6; }
+.target-students { display:flex; flex-wrap:wrap; gap:6px; max-height:100px; overflow:auto; margin:9px 0; }
+.target-students button { background:#fff; border:1px solid #cbded1; border-radius:18px; padding:7px 10px; color:#3d624c; font-size:11px; text-align:left; }
+.target-students button[aria-pressed="true"] { background:#dceee2; border-color:#2f8059; }
+.target-students span { font-weight:400; }
+.teacher-intervention { border-left:3px solid #338461; background:#eef7f0; padding:12px; margin:14px 0; font-size:13px; line-height:1.7; }
+.teacher-intervention p { margin:4px 0; white-space:pre-wrap; }
+.simulation-next-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.integration-review { margin:22px 0; border-top:1px solid #dfebe2; padding-top:18px; }
+.integration-review h3 { font-size:15px; color:#2b6145; }
+.integration-quote { display:block; width:100%; text-align:left; border:0; border-left:3px solid #91bda0; background:#f0f7f1; padding:12px; font-size:13px; line-height:1.7; color:#466450; margin:10px 0 18px; }
+.integration-quote small { display:block; color:#7b8f80; margin-top:6px; }
+.integration-status { color:#567961; line-height:1.7; font-size:13px; }
+.final-validation { margin:20px 0; padding:13px; border:1px solid #d2e5d7; background:#f1f8f3; border-radius:10px; font-size:12px; line-height:1.7; }
+.final-validation summary { cursor:pointer; font-weight:700; color:#286b46; }
+@media(max-width:760px) { .simulation-chat .chat-head .master-instruction { font-size:14px; } .simulation-chat { max-height:420px; overflow:auto; } .workspace-top .steps { max-width:100%; overflow:auto; } }
 .context-audio { border-top:1px solid #d8e6de; padding-top:14px; margin-top:14px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .context-audio input { max-width:100%; font-size:12px; }
 .context-audio small { width:100%; }

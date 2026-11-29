@@ -9,7 +9,7 @@ const fs=require('node:fs');
   const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
   try {
     const page=await browser.newPage({viewport:{width:1500,height:1050}}),errors=[];
-    page.on('pageerror',e=>errors.push(e.message));let setupBody,finalBody,assists=0,simulations=0;
+    page.on('pageerror',e=>errors.push(e.message));let setupBody,finalBody,assists=0,simulations=0;const openings=[],simulationBodies=[],integrationBodies=[];
     const {retrieveCases}=await import('../worker/cases.js');
     const source=retrieveCases({grade:'5학년',subject:'과학'},'에너지 관찰 비교 기록 모둠 질문',1)[0];
     const caseRef={sourceId:source.id,title:source.title,file:source.file,location:source.location,grades:source.grades,sourceQuote:source.text.slice(0,120),application:'모둠별로 관찰 기록을 비교하고 서로 질문합니다.'};
@@ -24,14 +24,15 @@ const fs=require('node:fs');
       if(name==='context-transcribe')json={transcript:'모둠별 기기를 씁니다.'};
       if(name==='setup'){setupBody=route.request().postDataJSON();json={teacher:{name:'주교사',styleSummary:'질문하며 기다리기'},teachers:[{name:'수학 교사'}],students:[{id:'s1',name:'가상 학생',personaKeyword:'발표에 신중'}]};}
       if(name==='attention')json={points:[{id:'p1',title:'자료 읽기',reason:'단위 이해',questionToExplore:'단위를 이해하나요?',quote:''}]};
-      if(name==='lesson-opening')json={script,targetSeconds:180};
-      if(name==='lesson-speech')json={base64:wav.toString('base64'),mime:'audio/wav',script:route.request().postDataJSON().script};
+      if(name==='lesson-opening'){openings.push(route.request().postDataJSON());json={script,targetSeconds:120,validated:true,validationNote:'지도안·환경 검토 완료'};}
+      if(name==='lesson-speech'){if(openings.length>1)await new Promise(r=>setTimeout(r,1500));json={base64:wav.toString('base64'),mime:'audio/wav',script:route.request().postDataJSON().script};}
+      if(name==='integration-feedback'){const data=route.request().postDataJSON();integrationBodies.push(data);json={turns:data.context.specialistTeachers.map(subject=>({speaker:subject+' 교사',role:'teacher',subject,text:subject+' 관점에서 관찰 결과를 설명하고 이유를 비교해 보세요.',meta:'교과융합',location:'관찰 활동',planQuote:openings[1].point.quote,validation:'품질 검토 완료',sources:[{file:subject+'_초등.pdf',page:10,text:'자료를 해석한다.',codes:['[6수01-01]']}]})),notice:'근거와 중복 검토 완료'};}
       if(name==='feedback')json={summary:'관찰 기록을 비교하는 방식을 참고합니다.',proposals:[{id:'p1',title:'관찰 기록을 비교하기',reason:'학생이 근거를 설명하도록 지원',expectedEffect:'생각을 설명할 기회',revision:'모둠별 관찰 결과를 비교합니다.',caseReferences:[caseRef]},{id:'p2',title:'추가 활동',reason:'선택 가능',expectedEffect:'탐색 확장',revision:'보류할 내용',caseReferences:[]}]};
       if(name==='proposal-discuss')json={reply:'먼저 짝과 2분 동안 기록을 비교하면 됩니다.',hasRevision:true,candidateRevision:'먼저 짝과 2분 동안 관찰 기록을 비교한 뒤 모둠에서 질문합니다.',caseReferences:[{...caseRef,application:'짝과 먼저 2분 동안 관찰 기록을 비교합니다.'}]};
-      if(name==='final'){finalBody=route.request().postDataJSON();json={title:'물방울 관찰',revisedPlan:'학교급: 초등학교\n짝과 관찰 기록을 비교합니다.\n참고한 사례: '+source.file,changeLog:['짝과 관찰 기록 비교'],sessionExamples:[],studentOpinions:[],caseReferences:finalBody.approved.flatMap(p=>p.caseReferences)};}
+      if(name==='final'){finalBody=route.request().postDataJSON();json={title:'물방울 관찰',revisedPlan:'학교급: 초등학교\n짝과 관찰 기록을 비교합니다.\n참고한 사례: '+source.file,changeLog:['짝과 관찰 기록 비교'],sessionExamples:[],studentOpinions:[],caseReferences:finalBody.approved.flatMap(p=>p.caseReferences),validation:{checked:true,repairCount:1,checks:[{text:'관찰 기록 비교',reflected:true,evidenceQuote:'짝과 관찰 기록을 비교합니다.'}]}};}
       if(name==='simulate-stream'){
-        simulations++;const data=route.request().postDataJSON();assert.equal(data.opening.completed,true);assert.equal(data.opening.script.replace(/\s/g,''),script.replace(/\s/g,''));
-        const events=[{type:'turn',turn:{speaker:'수학 교사',role:'teacher',subject:'수학',text:'그래프의 단위를 비교해 봅시다.',meta:'교과융합',sources:[{file:'수학.pdf',page:10,text:'자료를 해석한다.',codes:['[6수01-01]']}]}},{type:'done'}];
+        simulations++;const data=route.request().postDataJSON();simulationBodies.push(data);assert.equal(data.opening.completed,true);assert.equal(data.opening.script.replace(/\s/g,''),script.replace(/\s/g,''));
+        const events=[{type:'turn',turn:{speaker:'가상 학생',role:'student',studentId:'s1',text:`${simulations}번째 반응: 관찰한 물방울은 어디에서 왔나요?`,meta:'이유 질문',validation:'품질 검토 완료'}},{type:'done'}];
         return route.fulfill({contentType:'text/event-stream',body:events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join('')});
       }
       await route.fulfill({json});
@@ -71,7 +72,8 @@ const fs=require('node:fs');
     await page.waitForFunction(()=>!document.querySelector('#context-reviewed')?.disabled);
     await page.locator('#context-reviewed').check();
     await page.locator('[data-action="persona-questions"]').nth(1).click();
-    await page.locator('.context-questions').filter({hasText:'가상 학생 2'}).waitFor();
+    await page.waitForFunction(()=>document.querySelector('.context-rounds')?.textContent.includes('3 / 3'));
+    assert.equal(await page.locator('.context-questions').count(),0);
     await page.locator('#context-message').fill('이 학생은 수업을 시작할 때 긴장해요.');
     await page.locator('[data-action="context-send"]').click();
     await page.waitForFunction(()=>[...document.querySelectorAll('[data-persona-trait="emotion"]')][1]?.value==='긴장해요');
@@ -90,14 +92,22 @@ const fs=require('node:fs');
     assert.equal(await page.evaluate(()=>window.__lessonAudio.playbackRate),1.15);
     await page.locator('.play-control').click();assert.ok(await page.evaluate(()=>window.__lessonAudio.paused));
     await page.locator('#direction').fill('가상 학생 1의 혼동을 더 살펴봐 주세요');await page.locator('[data-action="send-direction"]').click();
-    assert.equal(simulations,0);assert.ok(await page.locator('[data-action="next-scene"]').isDisabled());
+    assert.equal(simulations,0);assert.ok(await page.locator('[data-action="next-scene"]').isEnabled());
     const outLesson=path.resolve(__dirname,'../../output');fs.mkdirSync(outLesson,{recursive:true});await page.screenshot({path:path.join(outLesson,'lesson-opening.png')});
     await page.locator('.play-control').click();
-    await page.locator('.curriculum-sources').first().waitFor();
+    await page.locator('.turn.student').first().waitFor();
     assert.ok(simulations>=1);assert.ok(await page.evaluate(()=>window.__lessonAudios.every(a=>a.ended)));
     await page.locator('.play-control').click();
-    assert.ok((await page.locator('.persona-tag').allTextContents()).some(t=>t.includes('수학')));
-    await page.locator('.curriculum-sources summary').first().click();await page.screenshot({path:path.join(out,'simulation-curriculum.png')});
+    assert.equal(await page.locator('.turn.teacher').count(),0);
+    await page.locator('[data-target-student="s1"]').click();await page.locator('#direction').fill('물방울이 생긴 이유를 네 말로 설명해 볼래?');await page.locator('[data-action="send-direction"]').click();
+    await page.waitForFunction(()=>document.querySelectorAll('.turn.student').length>=2);assert.deepEqual(simulationBodies.at(-1).targetStudentIds,['s1']);
+    await page.locator('[data-action="next-scene"]').click();await page.locator('[data-action="skip-lesson"]:enabled').waitFor();
+    assert.notEqual(openings[0].point.quote,openings[1].point.quote);assert.ok((await page.locator('#plan-content').textContent()).includes(openings[1].point.quote));
+    await page.locator('[data-action="skip-lesson"]').click();await page.locator('.turn.student').first().waitFor();assert.equal(simulationBodies.at(-1).opening.skipped,true);
+    await page.locator('.play-control').click();await page.screenshot({path:path.join(out,'simulation-students.png')});
+    await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await page.screenshot({path:path.join(out,'simulation-mobile.png'),fullPage:true});await page.setViewportSize({width:1500,height:1050});
+    await page.locator('[data-action="to-integration"]').click();assert.ok(await page.locator('[data-integration-subject][value="수학"]').isChecked());await page.locator('[data-integration-subject][value="과학"]').check();await page.locator('[data-action="review-integration"]').click();
+    await page.locator('.integration-review').first().waitFor();assert.equal(integrationBodies[0].lessonScripts.length,2);assert.equal(await page.locator('.integration-review').count(),2);await page.locator('.integration-quote').first().click();await page.locator('.curriculum-sources summary').first().click();await page.screenshot({path:path.join(out,'integration-review.png')});
     await page.locator('[data-action="to-feedback"]').click();
     await page.locator('#feedback').fill('학생들이 관찰한 기록을 서로 비교하고 질문하도록 도와주고 싶어요.');
     await page.locator('[data-action="make-proposals"]').click();
@@ -125,7 +135,7 @@ const fs=require('node:fs');
     const download=await downloadPromise;assert.ok(download.suggestedFilename().endsWith('_수정본.md'));
     await page.locator('[data-action="back-proposals"]').click();
     await page.locator('[data-action="back-feedback"]').click();
-    await page.locator('[data-action="back-simulation"]').click();
+    await page.locator('[data-action="back-integration"]').click();await page.locator('[data-action="back-simulation"]').click();
     await page.locator('[data-action="back-attention"]').click();await page.locator('[data-action="back-context"]').click();
     await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(out,'context-mobile.png'),fullPage:true});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);

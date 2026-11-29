@@ -23,5 +23,6 @@ assert.ok(speechParts.every(p=>p.mime==='audio/mpeg'&&p.base64&&p.script));
 const speech={script:speechParts.map(p=>p.script).join('\n\n')};
 console.log(JSON.stringify({stage:'audio',parts:speechParts.length,bytes:speechParts.reduce((n,p)=>n+Buffer.from(p.base64,'base64').length,0),spokenCharacters:speech.script.length}));
 const simulation=await call('simulate',{plan,context,teacher:setup.teacher,students:setup.students,point,transcript:[],opening:{script:speech.script,completed:true}});
-assert.ok(simulation.turns.some(t=>t.role==='student'&&t.simulationState?.memory));assert.ok(simulation.turns.some(t=>t.subject==='과학'));
+assert.ok(simulation.turns.some(t=>t.role==='student'&&t.simulationState?.memory));assert.ok(simulation.turns.every(t=>t.role==='student'));
+const integration=await call('integration-feedback',{plan,context,transcript:simulation.turns,lessonScripts:[{script:speech.script}],history:[]});assert.ok(integration.turns.some(t=>t.subject==='과학'&&t.sources.length));
 console.log(JSON.stringify({stage:'reactions',speakers:simulation.turns.map(t=>t.speaker),studentStates:simulation.turns.filter(t=>t.role==='student').map(t=>t.simulationState)}));
