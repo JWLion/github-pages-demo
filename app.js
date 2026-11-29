@@ -7,6 +7,9 @@ import {createContextAssistant} from './context_controller.js';
 import {createLessonOpening} from './lesson_opening.js';
 import {assertElementaryContext} from './elementary_scope.js';
 import {renderCaseReferences} from './case_sources.js';
+import {extractPlanBasics} from './plan_context.js';
+import {renderPersonaSummary} from './persona_profile.js';
+import {downloadFinalPdf} from './pdf_export.js';
 
 const app = document.querySelector('#app');
 
@@ -27,7 +30,7 @@ const state = {
   attentionNote: '', attentionNotes: {}, customPointDraft:'', transcript: [], feedback: '', feedbackTranscript: '', summary: '', proposals: [], decisions: {}, final: null,
   discussions:{}, selectedProposalId:'', discussionDrafts:{}, pendingRevision:{},pendingRevisionReferences:{}, discussionBusy:false,
   scenes:[],sceneIndex:0,targetStudentIds:[],integration:{subjects:[],turns:[],draft:'',status:'',busy:false},integrationQuote:'',
-  demoSample:false
+  demoSample:false,planBasics:{values:{},evidence:[]}
 };
 
 const playback = {
@@ -146,7 +149,7 @@ function renderSteps() {
 }
 
 function stageContent() {
-  if (state.stage === 2) return renderContextStage(state.context, personaKeywords, contextAssistant.state);
+  if (state.stage === 2) return renderContextStage(state.context, personaKeywords, contextAssistant.state,state.planBasics);
   if (state.stage === 3) return attentionStage();
   if (state.stage === 4) return simulationStage();
   if (state.stage === 5) return renderIntegrationStage(state,turnMarkup);
@@ -170,7 +173,7 @@ function renderWorkspace() {
     document.querySelector('.stage-panel .stage-scroll').insertAdjacentHTML('beforeend', `<div class="field attention-note"><label for="attention-note">선택한 지점에서 확인하고 싶은 점</label><textarea id="attention-note" placeholder="예: 학생들이 어떤 부분에서 개념을 헷갈릴지 살펴보고 싶어요.">${esc(state.attentionNote)}</textarea></div><div class="field custom-point"><label for="custom-point">교사가 직접 지적할 지점</label><textarea id="custom-point" placeholder="예: 2차시 모둠 토론에서 자료의 출처를 어떻게 확인할지 살펴보고 싶어요.">${esc(state.customPointDraft)}</textarea><button type="button" class="secondary" data-action="add-custom-point">내 지점 추가</button></div>`);
   }
   if (state.stage === 4) {
-    document.querySelector('.stage-desc').textContent = '1~3분 수업을 듣거나 대본으로 확인한 뒤 학생 반응을 살펴보세요. 교과 교사의 평가는 다음 단계에서 확인합니다.';
+    document.querySelector('.stage-desc').textContent = '수업을 듣거나 대본으로 확인한 뒤 학생 반응을 살펴보세요. 교과 교사의 평가는 다음 단계에서 확인합니다.';
     document.querySelector('.chat-settings span:last-child').textContent = '가상 학생 반응은 실제 학생의 예측이 아닙니다.';
   }
   if (state.stage === 6) {
@@ -277,7 +280,7 @@ function turnMarkup(turn) {
   const keywords = keywordText.split(' · ').map(value => value.trim()).filter(Boolean);
   const tag = turn.role === 'student' ? `${keywords.slice(0, 3).map(value => `<span class="persona-tag">${esc(value)}</span>`).join('')}${keywords.length > 3 ? `<span class="persona-tag" title="${esc(keywordText)}">+${keywords.length - 3}</span>` : ''}` : `<span class="persona-tag">${esc(turn.subject ? turn.subject+' · 교과융합' : '주교사 · 나')}</span>`;
   const sources = turn.sources?.length ? `<details class="curriculum-sources"><summary>참고한 교육과정 ${turn.sources.length}개</summary>${turn.sources.map(s=>`<p><a href="./Rag/${encodeURIComponent(s.file)}#page=${Number(s.page)}" target="_blank" rel="noopener"><b>${esc(s.file)} · PDF ${Number(s.page)}쪽${s.ocr?' · 스캔 전사':''}</b></a><br>${esc(s.text)}</p>`).join('')}</details>` : '';
-  return `<div class="turn ${esc(turn.role)}"><div class="avatar">${turn.role === 'teacher' ? 'T' : esc(String(turn.speaker || '?')[0])}</div><div class="turn-inner"><div class="turn-name">${esc(turn.speaker)} <span class="role-label">· ${turn.role === 'teacher' ? '교사' : '학생'}</span>${tag}</div><div class="bubble">${esc(turn.text)}</div><div class="signal">${turn.role === 'teacher' ? '수업 의도' : '관찰 신호'} · ${esc(turn.meta)}</div>${turn.validation?`<small class="validated-turn">✓ ${esc(turn.validation)}</small>`:""}${sources}</div></div>`;
+  return `<div class="turn ${esc(turn.role)}"><div class="avatar">${turn.role === 'teacher' ? 'T' : esc(String(turn.speaker || '?')[0])}</div><div class="turn-inner"><div class="turn-name">${esc(turn.speaker)} <span class="role-label">· ${turn.role === 'teacher' ? '교사' : '학생'}</span>${tag}${turn.role==='student'?`<button class="turn-profile" type="button" data-action="show-persona-profile" data-id="${esc(turn.studentId)}">프로필</button>`:''}</div><div class="bubble">${esc(turn.text)}</div><div class="signal">${turn.role === 'teacher' ? '수업 의도' : '관찰 신호'} · ${esc(turn.meta)}</div>${turn.validation?`<small class="validated-turn">✓ ${esc(turn.validation)}</small>`:""}${sources}</div></div>`;
 }
 
 function activePoint(){return {...state.points[state.pointIndex],...(state.scenes[state.sceneIndex]||{}),teacherNote:state.attentionNote};}
@@ -285,6 +288,18 @@ function sceneTranscript(){return state.transcript.filter(t=>t.sceneId===activeP
 function studentTargets(){
   const seen=state.students.filter(s=>state.transcript.some(t=>t.studentId===s.id));
   return seen.length?`<div class="target-students" aria-label="반응을 볼 학생 선택"><button type="button" data-target-student="all" aria-pressed="${!state.targetStudentIds.length}">전체 학생</button>${seen.map(s=>`<button type="button" data-target-student="${esc(s.id)}" aria-pressed="${state.targetStudentIds.includes(s.id)}">${esc(s.name)} <span>(${esc(truncate(s.personaKeyword||s.contextNote||'설정한 가상 학생',65))})</span></button>`).join('')}</div>`:'<p class="field-help">학생 반응이 나타나면 여기서 대화할 학생을 선택할 수 있습니다.</p>';
+}
+function showPersonaProfile(id){
+  let index=state.context.studentPersonas.findIndex(p=>p.id===id);
+  if(index<0)index=state.students.findIndex(s=>s.id===id);
+  const persona=state.context.studentPersonas[index];if(!persona)return;
+  const student=state.students[index];
+  document.querySelector('.persona-profile-dialog')?.remove();
+  const dialog=document.createElement('dialog');dialog.className='persona-profile-dialog';dialog.setAttribute('aria-labelledby','persona-profile-title');
+  dialog.innerHTML=renderPersonaSummary(persona,index,state.stage===4?student?.simulationState:undefined);
+  dialog.querySelector('[data-close-profile]').addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}});
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
 }
 function startScene(index,reset=false){
   stopPlayback(true);lessonOpening.reset();state.sceneIndex=index;state.targetStudentIds=[];
@@ -299,8 +314,8 @@ async function reviewIntegration(){
 }
 function simulationStage() {
   const point=activePoint(),last=state.sceneIndex>=state.scenes.length-1;
-  return `<div class="stage-scroll simulation-scroll"><div class="stage-overline">STEP 04 · SIMULATION</div><h2 class="stage-heading">학생들은 어떻게 반응할까요?</h2><p class="stage-desc">1~3분 수업 또는 대본을 확인한 뒤 학생들의 반응을 살펴보세요. 교과 교사의 평가는 다음 단계에서 별도로 확인합니다.</p><div class="focus-card"><div class="label">수업 장면 ${state.sceneIndex+1} / ${state.scenes.length}</div><strong>${esc(point.title)}</strong><p>${esc(point.quote)}</p></div><div id="lesson-opening-slot">${lessonOpening.markup()}</div><div class="transcript" aria-live="polite">${sceneTranscript().filter(t=>t.kind!=='opening').map(turnMarkup).join('')}</div></div>
-  <div class="chat-box simulation-chat"><div class="chat-head"><div><h3>마스터 채팅</h3><p class="master-instruction">반응을 더 보고 싶은 사람과 어떤 점이 궁금한지 자유롭게 입력해보세요.</p><p class="master-intervention-hint">학생들의 반응에 대해서 실제로 유저가 개입하면 어떤 반응을 보일지도 확인해볼 수 있습니다</p></div><div class="chat-controls"><div class="speed-control"><label for="chat-speed">대화 속도 <output id="speed-value">${playback.speed.toFixed(1)}×</output></label><input type="range" id="chat-speed" min="0" max="4" step="1" value="${speedSteps.indexOf(playback.speed)}" aria-label="대화 속도"><div class="speed-ticks">${speedSteps.map(v=>`<span>${v.toFixed(1)}</span>`).join('')}</div></div><button type="button" class="play-control ${playback.playing?'playing':''}" data-action="toggle-play" aria-pressed="${playback.playing}">${playback.playing?'■ 정지':'▶ 재생'}</button></div></div>
+  return `<div class="stage-scroll simulation-scroll"><div class="stage-overline">STEP 04 · SIMULATION</div><h2 class="stage-heading">학생들은 어떻게 반응할까요?</h2><p class="stage-desc">수업 또는 대본을 확인한 뒤 학생들의 반응을 살펴보세요. 교과 교사의 평가는 다음 단계에서 별도로 확인합니다.</p><div class="focus-card"><div class="label">수업 장면 ${state.sceneIndex+1} / ${state.scenes.length}</div><strong>${esc(point.title)}</strong><p>${esc(point.quote)}</p></div><div id="lesson-opening-slot">${lessonOpening.markup()}</div><div class="transcript" aria-live="polite">${sceneTranscript().filter(t=>t.kind!=='opening').map(turnMarkup).join('')}</div></div>
+  <div class="chat-box simulation-chat"><div class="chat-head"><div><h3>마스터 채팅</h3><p class="master-instruction">반응을 더 보고 싶은 사람과 어떤 점이 궁금한지 자유롭게 입력해보세요.</p><p class="master-intervention-hint"><strong>학생들의 반응에 대해서 실제로 유저가 개입하면 어떤 반응을 보일지도 확인해볼 수 있습니다</strong></p></div><div class="chat-controls"><div class="speed-control"><label for="chat-speed">대화 속도 <output id="speed-value">${playback.speed.toFixed(1)}×</output></label><input type="range" id="chat-speed" min="0" max="4" step="1" value="${speedSteps.indexOf(playback.speed)}" aria-label="대화 속도"><div class="speed-ticks">${speedSteps.map(v=>`<span>${v.toFixed(1)}</span>`).join('')}</div></div><button type="button" class="play-control ${playback.playing?'playing':''}" data-action="toggle-play" aria-pressed="${playback.playing}">${playback.playing?'■ 정지':'▶ 재생'}</button></div></div>
   <p class="chat-example">예: “사전지식이 적은 학생의 반응을 더 자세히 보여줘”</p><div class="chat-settings"><span id="simulation-status" role="status"></span><span>검증을 거친 가상 학생 반응입니다.</span></div><div id="student-targets">${studentTargets()}</div><div class="chat-row"><input class="chat-input" id="direction" aria-label="시뮬레이션 추가 요청" placeholder="학생에게 직접 설명하거나 질문해 보세요"><button type="button" data-action="send-direction" aria-label="요청 보내기">↗</button></div></div>
   <div class="panel-footer"><button class="text-button" data-action="back-attention">← 다른 지점 보기</button><div class="simulation-next-actions"><button class="secondary" data-action="next-scene" ${last?'disabled':''}>${last?'마지막 장면':'다음 장면 →'}</button><button class="primary inline" data-action="to-integration">융합수업 평가 →</button></div></div>`;
 }
@@ -311,7 +326,7 @@ function feedbackStage() {
 
 function finalStage() {
   const changes = state.final?.changeLog || [];
-  return `<div class="stage-scroll"><div class="stage-overline">STEP 08 · COMPLETE</div><h2 class="stage-heading">수업계획서가 완성됐어요</h2><p class="stage-desc">왼쪽 After에서 차시별 소개 사례와 학생들의 예상 의견을 확인하세요. Before와 오가며 비교하거나 수정본을 내려받을 수 있습니다.</p><div class="complete-banner"><span class="big-check">✓</span><div><h3>교사 승인 내용 반영 완료</h3><p>선택한 수정안을 원본 계획서에 반영했습니다.</p></div></div><div class="form-section"><h3><span class="section-number">✓</span> 이번에 반영한 변경</h3>${changes.length ? `<ol class="change-list">${changes.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : '<p class="empty-note">반영된 변경이 없습니다. 왼쪽 탭에서 원본을 확인할 수 있습니다.</p>'}</div>${state.final?.validation?.checked?`<details class="final-validation"><summary>✓ 요청 반영 검토 완료 · ${state.final.validation.checks.length}개 항목</summary>${state.final.validation.checks.map(c=>`<p><b>${esc(c.text)}</b><br>${esc(c.evidenceQuote||c.reason)}</p>`).join('')}<p>누락 수정 ${state.final.validation.repairCount}회</p></details>`:''}${renderCaseReferences(state.final?.caseReferences,'승인한 제안에서 참고한 초등 수업사례')}</div><div class="panel-footer"><button class="text-button" type="button" data-action="back-proposals">← 제안 다시 확인</button><button class="primary" type="button" data-action="download">수정본 다운로드 ↓</button></div>`;
+  return `<div class="stage-scroll"><div class="stage-overline">STEP 08 · COMPLETE</div><h2 class="stage-heading">수업계획서가 완성됐어요</h2><p class="stage-desc">왼쪽 After에서 차시별 소개 사례와 학생들의 예상 의견을 확인하세요. Before와 오가며 비교하거나 수정본을 내려받을 수 있습니다.</p><div class="complete-banner"><span class="big-check">✓</span><div><h3>교사 승인 내용 반영 완료</h3><p>선택한 수정안을 원본 계획서에 반영했습니다.</p></div></div><div class="form-section"><h3><span class="section-number">✓</span> 이번에 반영한 변경</h3>${changes.length ? `<ol class="change-list">${changes.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : '<p class="empty-note">반영된 변경이 없습니다. 왼쪽 탭에서 원본을 확인할 수 있습니다.</p>'}</div>${state.final?.validation?.checked?`<details class="final-validation"><summary>✓ 요청 반영 검토 완료 · ${state.final.validation.checks.length}개 항목</summary>${state.final.validation.checks.map(c=>`<p><b>${esc(c.text)}</b><br>${esc(c.evidenceQuote||c.reason)}</p>`).join('')}<p>누락 수정 ${state.final.validation.repairCount}회</p></details>`:''}${renderCaseReferences(state.final?.caseReferences,'승인한 제안에서 참고한 초등 수업사례')}</div><div class="panel-footer"><button class="text-button" type="button" data-action="back-proposals">← 제안 다시 확인</button><button class="primary" type="button" data-action="download">최종 수정본 PDF 다운로드 ↓</button></div>`;
 }
 
 function render() { state.stage === 1 ? renderIntro() : renderWorkspace(); }
@@ -349,6 +364,8 @@ async function upload() {
     state.filename = result.name;
     state.plan = result.text;
     state.formattedBefore = result.formatted;
+    state.planBasics=extractPlanBasics(result.text);
+    for(const [field,value] of Object.entries(state.planBasics.values))if(!state.context[field])state.context[field]=value;
     state.demoSample = !state.file;
     if (state.originalPdfUrl) URL.revokeObjectURL(state.originalPdfUrl);
     state.originalPdfUrl = state.file?.name.toLowerCase().endsWith('.pdf') ? URL.createObjectURL(state.file) : '';
@@ -363,7 +380,7 @@ async function upload() {
 async function submitContext(form) {
   if (contextAssistant.state.busy || contextAssistant.state.recording) return toast('맥락 정리를 마친 뒤 진행해 주세요.');
   if (contextAssistant.state.used && !contextAssistant.state.reviewed) return toast('자동 입력된 내용을 검토하고 검토 완료를 표시해 주세요.');
-  const values = readContextForm(form);
+  const values = readContextForm(form,state.context);
   // Missing context stays unspecified; it does not block the teacher's progress.
   try{assertElementaryContext(values);}catch(error){return toast(error.message);}
   state.context = values;
@@ -425,7 +442,7 @@ async function runSimulationCycle(direction = '') {
   try {
     await apiStream('simulate-stream', {
       plan:state.plan, context:state.context, teacher:state.teacher,
-      students:state.students,point:activePoint(),targetStudentIds:direction?state.targetStudentIds:[],
+      students:state.students,point:activePoint(),targetStudentIds:state.targetStudentIds,
       transcript:sceneTranscript().filter(t=>t.kind!=='opening').slice(-36),direction,
       opening:{script:lessonOpening.state.script,completed:lessonOpening.state.completed,skipped:lessonOpening.state.skipped}
     }, async turn => {
@@ -641,15 +658,13 @@ async function makeFinal() {
   finally { stop(); }
 }
 
-function download() {
-  if (!state.final) return;
-  quietLog('final_downloaded', { filename:state.filename });
-  const blob = new Blob(['\ufeff' + state.final.revisedPlan], { type:'text/markdown;charset=utf-8' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = (state.filename.replace(/\.[^.]+$/, '') || '수업계획서') + '_수정본.md';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+let pdfDownloading=false;
+async function download() {
+  if (!state.final||pdfDownloading) return;
+  pdfDownloading=true;const stop=loading('PDF를 만들고 있어요','한글 글꼴과 표를 정리하고 있습니다. 잠시만 기다려 주세요.');
+  try{await downloadFinalPdf(state.final,state.filename);toast('최종 수정본 PDF 다운로드를 시작했습니다.',false);}
+  catch(error){toast(error.message||'PDF를 만들지 못했습니다. 다시 시도해 주세요.');}
+  finally{pdfDownloading=false;stop();}
 }
 
 app.addEventListener('change', event => {
@@ -657,7 +672,7 @@ app.addEventListener('change', event => {
   if (event.target.id === 'context-reviewed') {contextAssistant.state.reviewed=event.target.checked;rerenderPreservingScroll();}
   if (event.target.id === 'file-input') setFile(event.target.files[0]);
   if (event.target.id === 'chat-speed') quietLog('simulation_speed_changed', { speed:playback.speed });
-  if (event.target.closest('#context-form')) state.context = readContextForm(event.target.form);
+  if (event.target.closest('#context-form')) state.context = readContextForm(event.target.form,state.context);
 });
 
 app.addEventListener('input', event => {
@@ -672,7 +687,7 @@ app.addEventListener('input', event => {
     playback.speed = speedSteps[Number(event.target.value)];
     document.querySelector('#speed-value').textContent = `${playback.speed.toFixed(1)}×`;
   }
-  if (event.target.closest('#context-form')) state.context = readContextForm(event.target.form);
+  if (event.target.closest('#context-form')) state.context = readContextForm(event.target.form,state.context);
 });
 
 app.addEventListener('submit', event => {
@@ -701,6 +716,7 @@ app.addEventListener('click', event => {
   else if (action === 'context-send') contextAssistant.send();
   else if (action === 'context-record') void contextAssistant.record();
   else if (action === 'context-general') contextAssistant.askPersona('');
+  else if (action === 'show-persona-profile') showPersonaProfile(event.target.closest('[data-id]').dataset.id);
   else if (action === 'persona-questions') {contextAssistant.askPersona(event.target.closest('[data-id]').dataset.id);document.querySelector('.context-assistant')?.scrollIntoView({block:'start',behavior:'smooth'});}
   else if (action === 'remove-file') { state.file = null; render(); }
   else if (action === 'upload') upload();
@@ -712,7 +728,7 @@ app.addEventListener('click', event => {
     state.points.push(point); state.pointIndex = state.points.length - 1; state.attentionNote = ''; state.customPointDraft = ''; render();
   }
   else if (action === 'add-persona') {
-    state.context = readContextForm(document.querySelector('#context-form'));
+    state.context = readContextForm(document.querySelector('#context-form'),state.context);
     if (state.context.studentPersonas.length >= 8) return toast('가상 학생은 최대 8명까지 설정할 수 있습니다.');
     state.context.studentPersonas.push(newPersona());
     quietLog('student_persona_added', { count:state.context.studentPersonas.length });
@@ -720,7 +736,7 @@ app.addEventListener('click', event => {
     document.querySelector('.persona-editor:last-child')?.scrollIntoView({ block:'nearest' });
   }
   else if (action === 'remove-persona') {
-    state.context = readContextForm(document.querySelector('#context-form'));
+    state.context = readContextForm(document.querySelector('#context-form'),state.context);
     if (state.context.studentPersonas.length <= 1) return;
     state.context.studentPersonas = state.context.studentPersonas.filter(persona => persona.id !== event.target.closest('[data-id]')?.dataset.id);
     quietLog('student_persona_removed', { count:state.context.studentPersonas.length });

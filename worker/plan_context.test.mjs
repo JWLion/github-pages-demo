@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {extractPlanBasics} from '../plan_context.js';
+import {SAMPLE_PLAN} from '../sample_plan.js';
+import {renderContextStage,readContextForm} from '../context_stage.js';
+import {renderPersonaSummary} from '../persona_profile.js';
+import {PERSONA_KEYWORDS} from '../persona_keywords.js';
+
+test('basic prefill takes explicit source labels and leaves unstated grade and class size empty',()=>{
+  const sample=extractPlanBasics(SAMPLE_PLAN);assert.deepEqual(sample.values,{subject:'과학 · 물의 상태 변화',duration:'각 40분'});
+  const source='학교급: 초등학교\n대상 학년: 5학년\n교과: 국어\n단원: 근거를 말해요\n수업 시간: 40분\n학생 수: 24명\n자료: 모둠별 태블릿';
+  const result=extractPlanBasics(source);assert.deepEqual(result.values,{grade:'5학년',subject:'국어 · 근거를 말해요',duration:'40분',classSize:'24명'});assert.equal(result.evidence.length,4);assert.ok(result.evidence.every(e=>e.sourceQuote.split('\n').every(q=>source.includes(q))));
+});
+test('prefill supports vertical OCR labels, paired tables and header tables without inferring missing facts',()=>{
+  assert.deepEqual(extractPlanBasics('학년\n초등학교 3학년\n교과\n수학\n학생 수\n20명').values,{grade:'초등학교 3학년',subject:'수학',classSize:'20명'});
+  assert.deepEqual(extractPlanBasics('| 학년 | 4학년 | 교과 | 도덕 |\n| 수업 시간 | 40분 | 학생 수 | 22명 |').values,{grade:'4학년',subject:'도덕',duration:'40분',classSize:'22명'});
+  assert.deepEqual(extractPlanBasics('| 학교급 | 학년 | 교과 | 학생 수 |\n|---|---|---|---|\n| 초등 | 6학년 | 실과 | 26명 |').values,{grade:'6학년',subject:'실과',classSize:'26명'});
+  assert.deepEqual(extractPlanBasics('| 학년: 5 | 교과: 수학 | 학생 수: 24 |').values,{grade:'5학년',subject:'수학',classSize:'24명'});
+});
+test('conflicts, examples and activity numbers do not become basic facts',()=>{
+  const source='성취기준: [6과01-01]\n활동: 5학년 학생 4명이 모둠을 구성하고 10분 동안 과학 이야기를 읽는다.\n학년: 미정\n학생 수: 예시 24명\n수업 시간: 40분\n수업 시간: 80분\n대상: 5학년 또는 6학년\n학생 수: 남학생 12명, 여학생 12명';
+  assert.deepEqual(extractPlanBasics(source).values,{});
+  assert.deepEqual(extractPlanBasics('학년: 15학년\n학생 수: 모둠별 4명').values,{});
+  assert.deepEqual(extractPlanBasics('교과: 국어 또는 수학\n대상: □3학년 □4학년').values,{});
+  assert.deepEqual(extractPlanBasics('대상: 초등학교 교사 20명').values,{});
+});
+test('context form keeps hidden student traits when visible fields change',()=>{
+  const original=globalThis.FormData;globalThis.FormData=class{*[Symbol.iterator](){yield ['subject','수학'];}};
+  const context={specialistTeachers:['과학'],studentPersonas:[{id:'p1',traits:{emotion:'긴장함',misconceptions:'물방울이 컵에서 샌다고 생각함'},description:'이전 설명',keywords:['발표에 신중']}]};
+  const card={dataset:{personaId:'p1'},querySelector:()=>({value:'새로 편집한 설명'}),querySelectorAll:()=>[{value:'성실성 · 계획적임'}]};
+  try{const next=readContextForm({querySelectorAll:()=>[card]},context);assert.equal(next.subject,'수학');assert.deepEqual(next.studentPersonas[0].traits,context.studentPersonas[0].traits);assert.deepEqual(next.studentPersonas[0].keywords,['성실성 · 계획적임']);assert.equal(next.studentPersonas[0].description,'새로 편집한 설명');assert.deepEqual(next.specialistTeachers,['과학']);}finally{globalThis.FormData=original;}
+});
+test('Step 2 hides the long profile and teacher selector, exposes read-only profiles on demand',()=>{
+  const persona={id:'a',keywords:['도전적임'],description:'사례를 좋아함',traits:{emotion:'기대함',name:'<script>가상 이름</script>'}};
+  const assistant={messages:[],questions:[],changes:[],open:false};
+  const html=renderContextStage({studentPersonas:[persona]},PERSONA_KEYWORDS,assistant);
+  assert.doesNotMatch(html,/data-persona-trait=|data-specialist|학생 특성 자세히 설정|함께 참여할 교과 교사/);assert.match(html,/show-persona-profile/);assert.match(html,/Big Five/);assert.match(html,/도전적임/);
+  const profile=renderPersonaSummary(persona,0);assert.match(profile,/기대함/);assert.match(profile,/사례를 좋아함/);assert.doesNotMatch(profile,/<script>|<textarea/);
+});

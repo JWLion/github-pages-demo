@@ -5,6 +5,10 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 export function cleanTraits(traits={}) {
   return Object.fromEntries(PERSONA_FIELDS.filter(key=>typeof traits?.[key]==='string'&&traits[key].trim()).map(key=>[key,traits[key].trim().slice(0,1200)]));
 }
+export function renderPersonaSummary(persona,index,simulationState){
+  const traits=cleanTraits(persona.traits),known=PERSONA_CRITERIA.filter(c=>traits[c.id]);
+  return `<div class="profile-dialog-head"><h2 id="persona-profile-title">${esc(traits.name||`가상 학생 ${index+1}`)} 프로필</h2><button type="button" class="secondary" data-close-profile aria-label="프로필 닫기">닫기</button></div><p class="field-help">선생님이 선택하거나 알려주신 내용입니다. 현재 열린 작업에서만 유지됩니다.</p><h3>선택한 키워드</h3><div class="profile-keywords">${(persona.keywords||[]).map(k=>`<span class="persona-tag">${esc(k)}</span>`).join('')||'<p>아직 선택한 키워드가 없습니다.</p>'}</div>${persona.description?`<h3>선생님이 알려주신 특징</h3><p class="profile-description">${esc(persona.description)}</p>`:''}${known.length?`<h3>대화에서 정리한 특성</h3><dl class="profile-traits">${known.map(c=>`<dt>${esc(c.label)}</dt><dd>${esc(traits[c.id])}</dd>`).join('')}</dl>`:''}${simulationState?.memory?`<h3>가상 수업에서 나타난 반응</h3><p class="profile-description">${esc(simulationState.memory)}</p>${simulationState.emotion?`<p>현재 가상 반응의 정서: ${esc(simulationState.emotion)}</p>`:''}`:''}<p class="field-help">알려주지 않은 특성은 추정해서 채우지 않습니다. 실제 학생의 성격 진단이 아닙니다.</p>`;
+}
 const questions={
   priorKnowledge:'이미 아는 개념, 헷갈리는 개념, 처음 접하는 개념을 각각 알려주세요.',
   misconceptions:'어떤 오개념이나 대표적인 오답이 있나요? 없다면 “없음”이라고 알려주세요.',
