@@ -1,3 +1,4 @@
+import {approvedOutputReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './worker.js';
@@ -27,7 +28,7 @@ test('all eight subjects retrieve real pages with achievement standards',()=>{
 
 test('context enrichment rejects invented facts and assistant-only evidence',async()=>{
   const old=globalThis.fetch;
-  globalThis.fetch=async(_,options)=>{
+  globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;
     const request=JSON.parse(options.body);assert.equal(request.store,false);
     return output({reply:'기기를 정리했습니다.',questions:['발표가 어려운 학생은 어떤 도움이 필요한가요?'],updates:[{field:'devices',value:'모둠별 기기',sourceQuote:'모둠마다 태블릿이 있어요'},{field:'classSize',value:'99명',sourceQuote:'99명입니다'},{field:'wifi',value:'임의 값',sourceQuote:'모둠마다 태블릿이 있어요'},{field:'__proto__',value:'bad',sourceQuote:'모둠마다 태블릿이 있어요'}],studentPersonas:[],specialistTeachers:[{subject:'과학',sourceQuote:'과학 선생님도 추가해 주세요'}]});
   };
@@ -41,8 +42,8 @@ test('context enrichment rejects invented facts and assistant-only evidence',asy
 
 test('uploaded audio is transcribed without feedback-specific summarization',async()=>{
   const old=globalThis.fetch;let count=0;
-  globalThis.fetch=async(url,options)=>{count++;assert.ok(url.endsWith('/audio/transcriptions'));assert.equal(options.body.get('model'),'gpt-transcribe');return Response.json({text:'모둠별로 태블릿을 사용합니다.'});};
-  try {const res=await call('context-transcribe',{base64:btoa('audio'),mime:'audio/x-m4a'});assert.equal(res.status,200);assert.equal((await res.json()).transcript,'모둠별로 태블릿을 사용합니다.');assert.equal(count,1);}finally{globalThis.fetch=old;}
+  globalThis.fetch=async(url,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;count++;assert.ok(url.endsWith('/audio/transcriptions'));assert.equal(options.body.get('model'),'gpt-transcribe');return Response.json({text:'모둠별로 태블릿을 사용합니다.'});};
+  try {const res=await call('context-transcribe',{base64:btoa('audio'),mime:'audio/x-m4a'});assert.equal(res.status,200);assert.equal((await res.json()).transcript,'모둠별로 태블릿을 사용합니다.');assert.equal(count,2);}finally{globalThis.fetch=old;}
 });
 
 test('opening context chat does not autofill from a lesson plan or old conversation',async()=>{
@@ -55,7 +56,7 @@ test('opening context chat does not autofill from a lesson plan or old conversat
 
 test('only latest teacher quotes can change fields; plan and invented values are rejected',async()=>{
   const old=globalThis.fetch;
-  globalThis.fetch=async(_,options)=>{
+  globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;
     const input=JSON.parse(JSON.parse(options.body).input);
     assert.equal('plan' in input,false);assert.equal('history' in input,false);
     assert.deepEqual(input.teacherHistory,[{text:'예전 학생 수는 30명이었어요.'}]);
@@ -85,7 +86,7 @@ test('personas retain only spoken traits and ambiguous environment claims are le
 
 test('integration evaluation gives selected teachers their own curriculum and reviewed feedback',async()=>{
   const old=globalThis.fetch;const received=[];
-  globalThis.fetch=async(_,options)=>{
+  globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;
     const p=JSON.parse(options.body),data=JSON.parse(p.input); received.push({schema:p.text.format.name,data});
     if(p.text.format.name==='integrationReview')return output({approved:true,addsLearning:true,distinctFromPrevious:true,subjectGrounded:true,baselineQuote:data.candidate.planQuote,addedThinkingQuote:data.candidate.text,reason:'교과별 새 관점'});
     assert.equal(p.text.format.name,'specialistFeedback');const subject=data.curriculumSources[0].subject;

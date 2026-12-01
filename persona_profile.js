@@ -1,5 +1,6 @@
 import {PERSONA_CRITERIA as SOURCE_CRITERIA} from './persona_catalog.js';
 import {personaKnowledgeLevel} from './persona_keywords.js';
+import {personaName} from './persona_identity.js';
 export const PERSONA_CRITERIA=SOURCE_CRITERIA.filter(c=>c.id!=='major');
 export const PERSONA_FIELDS=PERSONA_CRITERIA.filter(c=>c.id!=='age').map(c=>c.id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -8,7 +9,7 @@ export function cleanTraits(traits={}) {
 }
 export function renderPersonaSummary(persona,index,simulationState){
   const traits=cleanTraits(persona.traits),known=PERSONA_CRITERIA.filter(c=>traits[c.id]);
-  return `<div class="profile-dialog-head"><h2 id="persona-profile-title">${esc(traits.name||`가상 학생 ${index+1}`)} 프로필</h2><button type="button" class="secondary" data-close-profile aria-label="프로필 닫기">닫기</button></div><p class="field-help">선생님이 선택하거나 알려주신 내용입니다. 현재 열린 작업에서만 유지됩니다.</p>${personaKnowledgeLevel(persona)?`<h3>학생의 선행 지식상태</h3><p>${esc(personaKnowledgeLevel(persona))}</p>`:''}<h3>선택한 키워드</h3><div class="profile-keywords">${(persona.keywords||[]).map(k=>`<span class="persona-tag">${esc(k)}</span>`).join('')||'<p>아직 선택한 키워드가 없습니다.</p>'}</div>${persona.description?`<h3>선생님이 알려주신 특징</h3><p class="profile-description">${esc(persona.description)}</p>`:''}${known.length?`<h3>대화에서 정리한 특성</h3><dl class="profile-traits">${known.map(c=>`<dt>${esc(c.label)}</dt><dd>${esc(traits[c.id])}</dd>`).join('')}</dl>`:''}${simulationState?.memory?`<h3>가상 수업에서 나타난 반응</h3><p class="profile-description">${esc(simulationState.memory)}</p>${simulationState.emotion?`<p>현재 가상 반응의 정서: ${esc(simulationState.emotion)}</p>`:''}`:''}<p class="field-help">알려주지 않은 특성은 추정해서 채우지 않습니다. 실제 학생의 성격 진단이 아닙니다.</p>`;
+  return `<div class="profile-dialog-head"><h2 id="persona-profile-title">${esc(personaName(persona,index))} 프로필</h2><button type="button" class="secondary" data-close-profile aria-label="프로필 닫기">닫기</button></div><p class="field-help">선생님이 선택하거나 알려주신 내용입니다. 현재 열린 작업에서만 유지됩니다.</p>${personaKnowledgeLevel(persona)?`<h3>학생의 선행 지식상태</h3><p>${esc(personaKnowledgeLevel(persona))}</p>`:''}<h3>선택한 키워드</h3><div class="profile-keywords">${(persona.keywords||[]).map(k=>`<span class="persona-tag">${esc(k)}</span>`).join('')||'<p>아직 선택한 키워드가 없습니다.</p>'}</div>${persona.description?`<h3>선생님이 알려주신 특징</h3><p class="profile-description">${esc(persona.description)}</p>`:''}${known.length?`<h3>대화에서 정리한 특성</h3><dl class="profile-traits">${known.map(c=>`<dt>${esc(c.label)}</dt><dd>${esc(traits[c.id])}</dd>`).join('')}</dl>`:''}${simulationState?.memory?`<h3>가상 수업에서 나타난 반응</h3><p class="profile-description">${esc(simulationState.memory)}</p>${simulationState.emotion?`<p>현재 가상 반응의 정서: ${esc(simulationState.emotion)}</p>`:''}`:''}<p class="field-help">알려주지 않은 특성은 추정해서 채우지 않습니다. 실제 학생의 성격 진단이 아닙니다.</p>`;
 }
 const questions={
   priorKnowledge:'이미 아는 개념, 헷갈리는 개념, 처음 접하는 개념을 각각 알려주세요.',
@@ -20,11 +21,11 @@ const questions={
   emotion:'수업을 시작할 때 어떤 기분일까요?',
   questionBehavior:'모르는 점을 바로 질문하나요, 망설이나요? 질문하는 모습을 알려주세요.',
   learningDifficulties:'인지·학습 전략·관계·정서 중 어려운 영역과 구체적인 상황이 있나요?',
-  name:'사용하고 싶은 가상 이름이 있나요? 비워 두면 “가상 학생 N”으로 표시합니다.',
+  name:'사용하고 싶은 가상 이름이 있나요? 비워 두면 자동으로 만든 가상 이름을 사용합니다.',
   gender:'성별을 설정할 필요가 있나요? 필요 없으면 “미지정”으로 두셔도 됩니다.',
   grade:'이 가상 학생의 학교급과 학년은 무엇인가요?'
 };
-const hints={priorKnowledge:'개념마다 이미 아는 것(숙달), 헷갈리는 것(혼동), 처음 배우는 것(미지)을 적어 주세요.',misconceptions:'학생이 맞다고 생각하는 오개념과 대표적인 오답을 적어 주세요.',achievement:'학업 수준을 설명해 주세요. 사전지식과 다른 점이 있다면 함께 적어 주세요.',bigFive:'개방성·성실성·외향성·친화성·정서적 안정성이 수업에서 어떻게 드러나는지 알려주세요.',personality:'성격을 표현하는 말 두세 가지와 관찰한 행동을 적어 주세요.',motivation:'참여하려는 이유, 노력을 기울이는 정도, 어려워도 계속하려는 모습을 알려주세요.',goalCommitment:'목표를 끝까지 이루려는 정도를 알려주세요. 참여 동기와 다른 점이 있으면 함께 적어 주세요.',selfEfficacy:'스스로 할 수 있다고 생각하는 정도와 어려운 과제를 만났을 때의 행동을 적어 주세요.',stress:'학습이나 발표에서 느끼는 부담과 불안을 알려주세요.',interest:'이 주제에 관심이 있는지, 어떤 점을 궁금해하는지 적어 주세요.',emotion:'수업을 시작할 때의 기분을 적어 주세요. 이후 정서는 대화에 따라 달라집니다.',questionBehavior:'바로 질문하는지, 망설이는지와 실제 질문하는 모습을 알려주세요.',learningDifficulties:'개념 이해, 학습 전략, 친구 관계, 정서 중 어려운 영역과 구체적인 상황을 적어 주세요.',languageStyle:'교사·친구에게 쓰는 말투, 익숙한 어휘, 한국어 사용 정도 등을 적어 주세요.',name:'실명 대신 사용할 가상 이름입니다. 비워 두면 “가상 학생 N”으로 표시합니다.',gender:'수업 탐색에 필요할 때만 설정하세요. 성별로 성격이나 능력을 추정하지 않습니다.',grade:'기본 정보와 학년이 다른 경우 적어 주세요. 나이는 따로 입력하지 않습니다.',family:'학습 어려움과 관련된 가상 배경이 필요할 때만 적어 주세요.',hobbies:'수업과 연결하고 싶은 취미나 선호를 적어 주세요.',knowledgeChange:'어떤 설명·반례·질문을 접하면 오개념을 바꾸거나 이해하도록 할지 알려주세요.',memory:'대화 내내 기억했으면 하는 내용이 있다면 적어 주세요. 직전 대화와 이해 상태는 자동으로 이어집니다.'};
+const hints={priorKnowledge:'개념마다 이미 아는 것(숙달), 헷갈리는 것(혼동), 처음 배우는 것(미지)을 적어 주세요.',misconceptions:'학생이 맞다고 생각하는 오개념과 대표적인 오답을 적어 주세요.',achievement:'학업 수준을 설명해 주세요. 사전지식과 다른 점이 있다면 함께 적어 주세요.',bigFive:'개방성·성실성·외향성·친화성·정서적 안정성이 수업에서 어떻게 드러나는지 알려주세요.',personality:'성격을 표현하는 말 두세 가지와 관찰한 행동을 적어 주세요.',motivation:'참여하려는 이유, 노력을 기울이는 정도, 어려워도 계속하려는 모습을 알려주세요.',goalCommitment:'목표를 끝까지 이루려는 정도를 알려주세요. 참여 동기와 다른 점이 있으면 함께 적어 주세요.',selfEfficacy:'스스로 할 수 있다고 생각하는 정도와 어려운 과제를 만났을 때의 행동을 적어 주세요.',stress:'학습이나 발표에서 느끼는 부담과 불안을 알려주세요.',interest:'이 주제에 관심이 있는지, 어떤 점을 궁금해하는지 적어 주세요.',emotion:'수업을 시작할 때의 기분을 적어 주세요. 이후 정서는 대화에 따라 달라집니다.',questionBehavior:'바로 질문하는지, 망설이는지와 실제 질문하는 모습을 알려주세요.',learningDifficulties:'개념 이해, 학습 전략, 친구 관계, 정서 중 어려운 영역과 구체적인 상황을 적어 주세요.',languageStyle:'교사·친구에게 쓰는 말투, 익숙한 어휘, 한국어 사용 정도 등을 적어 주세요.',name:'실명 대신 사용할 가상 이름입니다. 비워 두면 자동으로 만든 가상 이름을 사용합니다.',gender:'수업 탐색에 필요할 때만 설정하세요. 성별로 성격이나 능력을 추정하지 않습니다.',grade:'기본 정보와 학년이 다른 경우 적어 주세요. 나이는 따로 입력하지 않습니다.',family:'학습 어려움과 관련된 가상 배경이 필요할 때만 적어 주세요.',hobbies:'수업과 연결하고 싶은 취미나 선호를 적어 주세요.',knowledgeChange:'어떤 설명·반례·질문을 접하면 오개념을 바꾸거나 이해하도록 할지 알려주세요.',memory:'대화 내내 기억했으면 하는 내용이 있다면 적어 주세요. 직전 대화와 이해 상태는 자동으로 이어집니다.'};
 export function missingPersonaQuestions(context={},focusId='') {
   const personas=(context.studentPersonas||[]).slice(0,8);
   const candidates=focusId?personas.filter(p=>p.id===focusId):personas;
@@ -33,7 +34,7 @@ export function missingPersonaQuestions(context={},focusId='') {
     const index=personas.indexOf(p)+1,traits=cleanTraits(p.traits);
     for(const c of PERSONA_CRITERIA){
       if((c.id==='priorKnowledge'&&personaKnowledgeLevel(p))||!c.ask||!questions[c.id]||traits[c.id]||(c.id==='grade'&&context.grade))continue;
-      result.push(`가상 학생 ${index} · ${c.label}: ${questions[c.id]}`);
+      result.push(`가상 학생 ${index}${p.name ? ` (${personaName(p,index-1)})` : ""} · ${c.label}: ${questions[c.id]}`);
       if(result.length===3)return result;
     }
   }

@@ -1,3 +1,4 @@
+import {approvedOutputReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './worker.js';
@@ -40,21 +41,21 @@ test('focused persona questions require no fabricated facts or model call',async
   try{const r=await (await call('context-assist',{context:{studentPersonas:[{id:'a'},{id:'b'}]},focusPersonaId:'b',message:''})).json();assert.equal(r.updates.length,0);assert.equal(r.questions.length,3);assert.ok(r.questions.every(q=>q.includes('학생 2')));}finally{globalThis.fetch=old;}
 });
 
-test('numbered student answers use the dedicated interview and retain only supported fields',async()=>{
+test('explicit focused interview retains only supported student fields',async()=>{
   const old=globalThis.fetch;
-  globalThis.fetch=async(_,options)=>{const p=JSON.parse(options.body),input=JSON.parse(p.input);assert.equal(p.text.format.name,'personaInterview');assert.equal(input.persona.id,'b');assert.equal(input.personaCriteria.length,22);return output({traits:[{field:'emotion',value:'기대해요',sourceQuote:'학생 2는 기대해요'},{field:'achievement',value:'상',sourceQuote:'학생 2는 기대해요'}],questions:['어떤 점에 흥미가 있나요?']});};
-  try{const r=await (await call('context-assist',{context:{studentPersonas:[{id:'a'},{id:'b'}]},message:'학생 2는 기대해요'})).json();assert.equal(r.personaUpdates.length,1);assert.equal(r.personaUpdates[0].personaId,'b');assert.deepEqual(r.updates,[]);}finally{globalThis.fetch=old;}
+  globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;const p=JSON.parse(options.body),input=JSON.parse(p.input);assert.equal(p.text.format.name,'personaInterview');assert.equal(input.persona.id,'b');assert.equal(input.personaCriteria.length,22);return output({traits:[{field:'emotion',value:'기대해요',sourceQuote:'학생 2는 기대해요'},{field:'achievement',value:'상',sourceQuote:'학생 2는 기대해요'}],questions:['어떤 점에 흥미가 있나요?']});};
+  try{const r=await (await call('context-assist',{context:{studentPersonas:[{id:'a'},{id:'b'}]},focusPersonaId:'b',message:'학생 2는 기대해요'})).json();assert.equal(r.personaUpdates.length,1);assert.equal(r.personaUpdates[0].personaId,'b');assert.deepEqual(r.updates,[]);}finally{globalThis.fetch=old;}
 });
 
 test('agent setup preserves supplied traits and leaves unspecified student facts unspecified',async()=>{
-  const old=globalThis.fetch;globalThis.fetch=async()=>output({styleSummary:'관찰 중심',flow:[],sampleLine:''});
+  const old=globalThis.fetch;globalThis.fetch=async(_,options)=>approvedOutputReview(options)||output({styleSummary:'관찰 중심',flow:[],sampleLine:''});
   try{const r=await (await call('setup',{plan,context:{studentPersonas:[{traits:{misconceptions:'축을 혼동함',emotion:'긴장함'},description:'발표에 신중함'}]}})).json();assert.equal(r.students[0].priorKnowledge,'미지정');assert.equal(r.students[0].name,'가상 학생 1');assert.equal(r.students[0].traits.misconceptions,'축을 혼동함');assert.equal(r.students[0].simulationState.emotion,'긴장함');assert.equal(r.students[0].contextNote,'발표에 신중함');}finally{globalThis.fetch=old;}
 });
 
 test('reaction generation is gated by completed opening and carries evolving student memory',async()=>{
   const old=globalThis.fetch;let calls=0;
   const simulationState={knowledge:[{concept:'단위',status:'혼동',evidence:'아직 두 축을 혼동함'}],emotion:'궁금함',memory:'단위를 물었음'};
-  globalThis.fetch=async(_,options)=>{calls++;const p=JSON.parse(options.body),data=JSON.parse(p.input);assert.equal(data.lessonScript,script);if(p.text.format.name==='dialogueReview')return output({approved:true,reason:'새로운 학습 질문'});assert.equal(data.student.traits.misconceptions,'축을 혼동함');assert.deepEqual(data.student.simulationState,simulationState);return output({line:calls===1?'가로축이 시간인가요?':'세로축의 숫자가 커지면 에너지를 더 많이 쓴 건가요?',signal:'단위 질문',simulationState});};
+  globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;calls++;const p=JSON.parse(options.body),data=JSON.parse(p.input);assert.equal(data.lessonScript,script);if(p.text.format.name==='dialogueReview')return output({approved:true,reason:'새로운 학습 질문'});assert.equal(data.student.traits.misconceptions,'축을 혼동함');assert.deepEqual(data.student.simulationState,simulationState);return output({line:calls===1?'가로축이 시간인가요?':'세로축의 숫자가 커지면 에너지를 더 많이 쓴 건가요?',signal:'단위 질문',simulationState});};
   try{
     const body={plan,context:{},teacher:{name:'주교사'},students:[{id:'s1',name:'가상 학생 1',traits:{misconceptions:'축을 혼동함'},simulationState}],point:{title:'자료 해석'},transcript:[]};
     assert.equal((await call('simulate',body)).status,400);assert.equal(calls,0);
@@ -66,9 +67,10 @@ test('reaction generation is gated by completed opening and carries evolving stu
 
 test('opening uses selected lesson and teacher style; spoken script comes from actual audio output',async()=>{
   const old=globalThis.fetch;let speechCalls=0;
-  globalThis.fetch=async(url,options)=>{
+  globalThis.fetch=async(url,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;
+    if(url.endsWith('/audio/transcriptions'))return Response.json({text:script});
     const p=JSON.parse(options.body);assert.equal(p.store,false);
-    if(url.endsWith('/chat/completions')){speechCalls++;assert.equal(p.model,'gpt-audio-1.5');assert.equal(p.audio.format,'mp3');assert.equal(p.messages[1].content,script.trim());return Response.json({choices:[{finish_reason:'stop',message:{audio:{data:btoa('test wav'),transcript:script+' 질문을 생각해 보세요.'}}}]});}
+    if(url.endsWith('/chat/completions')){speechCalls++;assert.equal(p.model,'gpt-audio-1.5');assert.equal(p.audio.format,'mp3');assert.equal(JSON.parse(p.messages[1].content).script,script.trim());return Response.json({choices:[{finish_reason:'stop',message:{audio:{data:btoa('test wav'),transcript:script+' 질문을 생각해 보세요.'}}}]});}
     const input=JSON.parse(p.input);assert.equal(input.context.teachingStyle,'질문하고 기다리기');if(p.text.format.name==='lessonReview')return output({approved:true,issues:[]});assert.equal(input.point.title,'그래프 단위');return output({script});
   };
   try{

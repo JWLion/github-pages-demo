@@ -1,3 +1,4 @@
+import {approvedOutputReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './worker.js';
@@ -22,7 +23,7 @@ test('PDF content is extracted, grounded and never stored in model state', async
   const source = '수업명: 물의 순환\n도입: 물방울 관찰하기\n전개: 증발과 응결을 설명한다.';
   const layout = { title:'물의 순환', identity:{ region:'', school:'', author:'', lessonTitle:'물의 순환', schoolLevel:'', subject:'', unit:'', topic:'', difficulty:'', lessonType:'', method:'', tools:'', sessions:'', duration:'' }, objectives:[], evaluation:[], flow:[{ label:'', duration:'', steps:[{ stage:'도입', content:'물방울 관찰하기', tool:'' }] }], notes:[] };
   let calls = 0;
-  globalThis.fetch = async (_, options) => {
+  globalThis.fetch = async (_, options) => {const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;
     calls++;
     const input = JSON.parse(options.body);
     assert.equal(input.store, false);
@@ -42,7 +43,7 @@ test('PDF content is extracted, grounded and never stored in model state', async
 
 test('audio is transcribed then organized from quoted source only', async () => {
   const original = globalThis.fetch;
-  globalThis.fetch = async (url, options) => {
+  globalThis.fetch = async (url, options) => {const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;
     if (String(url).includes('/audio/transcriptions')) return new Response(JSON.stringify({ text:'그래프 축을 먼저 설명하고 싶어요.' }), { headers:{ 'content-type':'application/json' } });
     assert.equal(JSON.parse(options.body).store, false);
     return response(JSON.stringify({ points:[{ text:'그래프 축을 먼저 설명하기', sourceQuote:'그래프 축을 먼저 설명하고 싶어요.' }, { text:'새 활동 추가', sourceQuote:'원문에 없는 문장' }] }));
@@ -58,7 +59,7 @@ test('audio is transcribed then organized from quoted source only', async () => 
 
 test('simulation streams reviewed student reactions only', async () => {
   const original = globalThis.fetch;
-  globalThis.fetch = async (_, options) => {
+  globalThis.fetch = async (_, options) => {const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;
     const name = JSON.parse(options.body).text.format.name;
     return response(JSON.stringify(name === 'dialogueReview' ? { approved:true, reason:'구체적 질문' } : { line:'축의 단위가 헷갈려요.', signal:'자료 읽기 질문' }));
   };
@@ -75,7 +76,7 @@ test('teacher feedback, discussion, and approved final changes remain distinct',
   const original = globalThis.fetch;
   const plan = '수업명: 물의 순환\n도입: 물방울을 관찰한다.\n전개: 증발과 응결을 설명한다.';
   const revised = `${plan}\n정교화 결과: 축과 단위를 먼저 확인한다.`;
-  globalThis.fetch = async (_, options) => {
+  globalThis.fetch = async (_, options) => {const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;
     const input = JSON.parse(options.body);
     assert.equal(input.store, false);
     const name = input.text.format.name;

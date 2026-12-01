@@ -33,7 +33,7 @@ const fs=require('node:fs');
       if(name==='final'){finalBody=route.request().postDataJSON();json={title:'물방울 관찰',revisedPlan:'학교급: 초등학교\n짝과 관찰 기록을 비교합니다.\n참고한 사례: '+source.file,changeLog:['짝과 관찰 기록 비교'],sessionExamples:[],studentOpinions:[],caseReferences:finalBody.approved.flatMap(p=>p.caseReferences),validation:{checked:true,repairCount:1,checks:[{text:'관찰 기록 비교',reflected:true,evidenceQuote:'짝과 관찰 기록을 비교합니다.'}]}};}
       if(name==='simulate-stream'){
         simulations++;const data=route.request().postDataJSON();simulationBodies.push(data);assert.equal(data.opening.completed,true);assert.equal(data.opening.script.replace(/\s/g,''),script.replace(/\s/g,''));
-        const events=[{type:'turn',turn:{speaker:'가상 학생',role:'student',studentId:'s1',text:`${simulations}번째 반응: 관찰한 물방울은 어디에서 왔나요?`,meta:'이유 질문',validation:'품질 검토 완료'}},{type:'done'}];
+        const events=[...(data.interactionMode==='guide'?[{type:'turn',turn:{speaker:'주교사',role:'teacher',kind:'classroom',text:'관찰한 내용을 먼저 구분해 봅시다.',validation:'품질 검토 완료'}}]:[]),{type:'turn',turn:{speaker:'가상 학생',role:'student',studentId:'s1',text:`${simulations}번째 반응: 관찰한 물방울은 어디에서 왔나요?`,meta:'이유 질문',validation:'품질 검토 완료'}},{type:'done'}];
         return route.fulfill({contentType:'text/event-stream',body:events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join('')});
       }
       await route.fulfill({json});
@@ -97,16 +97,16 @@ const fs=require('node:fs');
     assert.ok((await page.locator('.lesson-ready').textContent()).includes('모두 준비됐습니다'));
     assert.equal(await page.evaluate(()=>window.__lessonAudio.playbackRate),1.15);
     await page.locator('.play-control').click();assert.ok(await page.evaluate(()=>window.__lessonAudio.paused));
-    await page.locator('#direction').fill('가상 학생 1의 혼동을 더 살펴봐 주세요');await page.locator('[data-action="send-direction"]').click();
-    assert.equal(simulations,0);assert.ok(await page.locator('[data-action="next-scene"]').isEnabled());
+    await page.locator('#direction').fill('어떤 점이 헷갈리는지 말해 줄래?');await page.locator('[data-action="send-direct"]').click();
+    assert.ok(await page.locator('[data-action="next-scene"]').isEnabled());
     const outLesson=path.resolve(__dirname,'../../output');fs.mkdirSync(outLesson,{recursive:true});await page.screenshot({path:path.join(outLesson,'lesson-opening.png')});
-    await page.locator('.play-control').click();
     await page.locator('.turn.student').first().waitFor();
-    assert.ok(simulations>=1);assert.ok(await page.evaluate(()=>window.__lessonAudios.every(a=>a.ended)));
-    await page.locator('.play-control').click();
+    await page.waitForFunction(()=>document.querySelector('#simulation-status')?.textContent.includes('다음 입력을 기다립니다'));
+    assert.equal(simulations,1);assert.equal(simulationBodies[0].interactionMode,'direct');assert.equal(simulationBodies[0].opening.skipped,true);assert.ok(await page.evaluate(()=>window.__lessonAudios.every(a=>a.paused)));
     assert.equal(await page.locator('.turn.teacher').count(),0);
     await page.locator('[data-target-student="s1"]').click();await page.locator('#direction').fill('물방울이 생긴 이유를 네 말로 설명해 볼래?');await page.locator('[data-action="send-direction"]').click();
     await page.waitForFunction(()=>document.querySelectorAll('.turn.student').length>=2);assert.deepEqual(simulationBodies.at(-1).targetStudentIds,['s1']);
+    assert.equal(simulationBodies.at(-1).interactionMode,'guide');assert.ok(await page.locator('.turn.teacher').count()>0);await page.locator('.play-control').click();
     await page.locator('[data-action="next-scene"]').click();await page.locator('[data-action="skip-lesson"]:enabled').waitFor();
     assert.notEqual(openings[0].point.quote,openings[1].point.quote);assert.ok((await page.locator('#plan-content').textContent()).includes(openings[1].point.quote));
     await page.locator('[data-action="skip-lesson"]').click();await page.locator('.turn.student').first().waitFor();assert.equal(simulationBodies.at(-1).opening.skipped,true);

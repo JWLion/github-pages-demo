@@ -1,3 +1,4 @@
+import {approvedOutputReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {extractEnvironmentUpdates} from '../context_options.js';
@@ -54,7 +55,7 @@ test('student setup carries prior knowledge and disruptive behavior into generat
   const plan='초등학교 5학년 과학 수업. 물방울을 관찰하고 자신의 생각을 설명한다.';
   const call=(route,body)=>worker.fetch(new Request('https://test/api/'+route,{method:'POST',headers:{Origin:env.ALLOWED_ORIGINS,'x-demo-access-code':env.DEMO_ACCESS_CODE},body:JSON.stringify({plan,...body})}),env);
   const output=x=>Response.json({output:[{content:[{type:'output_text',text:JSON.stringify(x)}]}]});
-  globalThis.fetch=async(_,options)=>{const p=JSON.parse(options.body),data=JSON.parse(p.input);
+  globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;const p=JSON.parse(options.body),data=JSON.parse(p.input);
     if(p.text.format.name==='teacher')return output({name:'교사',styleSummary:'질문 중심',flow:[],sampleLine:'관찰해 볼까요?'});
     if(p.text.format.name==='studentTurn'){assert.equal(data.student.priorKnowledgeLevel,'하');assert.match(data.student.personaKeyword,/떠듦/);assert.match(p.instructions,/모범 답변으로 바꾸거나/);return output({line:'(옆 친구에게) 쉬는 시간에 뭐 하고 놀까?',signal:'수업과 무관한 이야기',simulationState:{knowledge:[],emotion:'산만함',memory:'옆 친구에게 말을 검'}});}
     assert.equal(p.text.format.name,'dialogueReview');assert.match(p.instructions,/학습 내용과 무관하다는 이유만으로 거부/);return output({approved:true,reason:'교사가 명시한 행동의 가상 반응'});

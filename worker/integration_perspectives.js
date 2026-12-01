@@ -40,7 +40,7 @@ addsLearning은 원래 수업보다 실제로 새로운 배움이 있는지, dis
 세 판단이 모두 true이고 위 품질 조건도 충족할 때만 approved=true입니다. 양보다 질을 우선합니다. reason에는 비교한 원래 수업/이전 교사의 인지 활동과 후보의 실제 추가 활동을 대조하고, 거부할 때에는 부족한 차이를 구체적으로 적으세요.`;
 
 export function checkIntegrationReview(review,body,candidate){
-  if(!review.approved||!review.addsLearning||!review.distinctFromPrevious||!review.subjectGrounded)return {approved:false,reason:review.reason||'기존 수업과 구별되는 교과별 추가 배움을 확인하지 못했습니다.'};
+  if(review.approved!==true||review.addsLearning!==true||review.distinctFromPrevious!==true||review.subjectGrounded!==true)return {approved:false,reason:review.reason||'기존 수업과 구별되는 교과별 추가 배움을 확인하지 못했습니다.'};
   const baselines=[body.plan,...(body.lessonScripts||[]).map(s=>typeof s==='string'?s:s.script)].filter(Boolean);
   if(!compact(review.baselineQuote)||!baselines.some(s=>compact(s).includes(compact(review.baselineQuote))))return {approved:false,reason:'검증에 사용한 기존 수업 문구가 원본과 일치하지 않습니다. 원문과 비교해 추가 배움을 구체적으로 설명하세요.'};
   if(!compact(review.addedThinkingQuote)||!compact(candidate.text).includes(compact(review.addedThinkingQuote)))return {approved:false,reason:'검증자가 확인한 새로운 사고 활동이 실제 피드백 문구에 없습니다. 추가할 개념·사고·발문을 피드백 본문에 명시하세요.'};

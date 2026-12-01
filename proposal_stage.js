@@ -10,7 +10,7 @@ export function renderProposalStage(state) {
     <div class="stage-overline">STEP 06 · REVIEW</div>
     <h2 class="stage-heading">교사 의견과 AI 제안을 확인해 주세요</h2>
     <p class="stage-desc">교사 피드백과 초등 우수 수업사례를 참고한 AI 제안입니다. 참고 문구와 이 수업에 맞춘 적용 방법을 확인하고, 반영할지 선택하세요.</p>
-    <section class="teacher-feedback-review"><div class="review-label">교사 피드백 · 6단계에서 확인한 내용</div><div class="teacher-feedback-text">${esc(state.feedback)}</div></section>
+    <section class="teacher-feedback-review"><div class="review-label">교사 피드백 · 5단계에서 확인한 내용</div><div class="teacher-feedback-text">${esc(state.feedback)}</div></section>
     <div class="review-label ai-label">AI 수정 제안</div>
     <div class="summary-box">${esc(state.summary)}</div>
     ${state.proposals.map((proposal, index) => {

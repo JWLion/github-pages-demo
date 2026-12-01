@@ -1,3 +1,4 @@
+import {approvedOutputReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -62,7 +63,7 @@ test('case retrieval finds relevant elementary discussion sources and rejects fa
 
 test('feedback and discussion use real excerpts; final receives only references of approved proposals',async()=>{
   const old=globalThis.fetch;let selected;let finalRequests=0;
-  globalThis.fetch=async(_,options)=>{
+  globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;
     const request=JSON.parse(options.body),data=JSON.parse(request.input),name=request.text.format.name;
     assert.equal(request.store,false);assert.match(request.instructions,/초등학교 1~6학년/);
     if(name==='feedback'){

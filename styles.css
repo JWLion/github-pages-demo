@@ -350,6 +350,17 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .integration-quote small { display:block; color:#7b8f80; margin-top:6px; }
 .integration-status { color:#567961; line-height:1.7; font-size:13px; }
 .teacher-consultation { margin:22px 0; padding:16px; border:1px solid #dbe8df; border-radius:12px; background:#fbfdfb; }
+.upload-card-head .aiedap-guide { font-size:12px; line-height:1.7; margin-top:12px; overflow-wrap:anywhere; }
+.aiedap-guide a { color:var(--green); text-decoration:underline; text-underline-offset:3px; }
+.persona-editor-head strong small { display:inline-block; margin-left:8px; color:#75877c; font-size:11px; font-weight:400; }
+.behavior-shortcuts { margin-bottom:8px; }
+.intervention-actions { display:grid; grid-template-columns:1fr 1.3fr; gap:10px; margin-top:10px; }
+.intervention-actions button { width:100%; min-height:48px; padding:11px 10px; font-size:12px; line-height:1.5; }
+.intervention-actions span { display:block; font-size:10px; font-weight:400; }
+.intervention-help { font-size:11px; color:#61786b; line-height:1.6; margin:8px 0 0; }
+.intervention-target { color:#39694d; font-size:12px; margin-top:6px; }
+.context-verified { color:#286b46; font-size:12px; line-height:1.6; padding:10px 12px; border:1px solid #cde1d3; background:#edf7f0; border-radius:8px; }
+@media(max-width:600px) { .intervention-actions { grid-template-columns:1fr; } }
 .teacher-consultation > summary { color:#28624b; font-weight:700; cursor:pointer; line-height:1.6; }
 .teacher-consultation > .field-help { margin-top:12px; }
 .integration-cognition { margin:14px 0 0; padding:16px; background:#f4f8f6; border:1px solid #dbe8df; border-radius:12px; overflow-wrap:anywhere; }
@@ -434,3 +445,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .case-reference .case-application { margin:10px 12px 14px; font-size:12px; line-height:1.7; white-space:pre-wrap; }
 .case-application b { display:block; margin-bottom:4px; color:#355c43; }
 @media(max-width:760px) { .stage-panel:has(.proposal-scroll) { height:min(780px,calc(100dvh - 90px)); min-height:600px; } .proposal-discussion { max-height:310px; } }
+.stage-panel:has(.simulation-scroll) .simulation-scroll { min-height:180px; }
+.simulation-chat { max-height:55%; overflow:auto; }
+.simulation-chat .chat-head { display:grid; grid-template-columns:1fr auto; align-items:start; gap:6px 12px; }
+.simulation-chat .chat-head > div:first-child { display:contents; }
+.simulation-chat .chat-head .chat-controls { grid-column:2; grid-row:1; width:auto; }
+.simulation-chat .chat-head .master-instruction,.simulation-chat .chat-head .master-intervention-hint { grid-column:1 / -1; }
+.simulation-chat .chat-head .master-instruction { font-size:16px; line-height:1.5; }
+.simulation-chat .chat-head .master-intervention-hint { font-size:12px; }
+@media(max-width:430px) { .simulation-chat .chat-head { grid-template-columns:1fr; } .simulation-chat .chat-head .chat-controls { grid-column:1; grid-row:2; justify-content:space-between; } }

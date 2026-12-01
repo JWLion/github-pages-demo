@@ -12,6 +12,13 @@ export function groundContextResult(result, message, teacherHistory, subjects, c
   const supported = (item,sources) => typeof item?.sourceQuote==='string' && compact(item.sourceQuote).length>=2 && sources.some(text=>text.includes(compact(item.sourceQuote)));
   const updates = (result.updates||[]).filter(u=>fields.includes(u.field)&&supported(u,[latest])&&typeof u.value==='string'&&u.value.trim()).filter(u=>{
     const value=compact(u.value),quote=compact(u.sourceQuote);
+    if(u.field==='studentContext'&&!/학급|학생들|아이들|전체|모든|우리반/.test(quote)){
+      const names=(context.studentPersonas||[]).flatMap(p=>[p.name,p.traits?.name]).filter(Boolean).map(compact);
+      if(names.some(name=>quote.includes(name))||/(?:가상)?학생[1-8]|[1-8]번학생/.test(quote))return false;
+      const before=latest.slice(0,latest.indexOf(quote));
+      const recent=before.slice(Math.max(before.lastIndexOf('학급'),before.lastIndexOf('학생들'),before.lastIndexOf('우리반'))+1);
+      if(names.some(name=>recent.includes(name)))return false;
+    }
     if(u.field==='grade'&&!isElementaryGrade(u.value))return false;
     if(CONTEXT_OPTIONS[u.field]) return supportedEnvironmentOption(u.field,u.value,message);
     // A valid citation alone must not permit an invented or contradictory value.

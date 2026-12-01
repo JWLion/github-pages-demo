@@ -2,16 +2,17 @@ import {mergeContextPatch} from './context_assistant.js';
 import {PERSONA_CRITERIA} from './persona_profile.js';
 
 export function createContextAssistant({api,getContext,setContext,render,toast,blobBase64}) {
-  const state = {open:false,busy:false,recording:false,reviewed:false,used:false,messages:[],questions:[],changes:[],draft:'',transcript:'',focusPersonaId:'',questionRounds:0};
+  const state = {open:false,busy:false,recording:false,reviewed:false,verified:false,used:false,messages:[],questions:[],changes:[],draft:'',transcript:'',focusPersonaId:'',questionRounds:0};
   let recorder = null, stream = null, timer = null, discard = false;
   async function analyze(message, alreadyBusy=false) {
     if (state.busy && !alreadyBusy) return;
     const history = state.messages.slice(-24);
     if (message) state.messages.push({role:'user',text:message});
-    state.busy=true; state.open=true; state.draft=''; render();
+    state.busy=true; state.verified=false; state.open=true; state.draft=''; render();
     try {
       const result = await api('context-assist',{context:getContext(),history,message,focusPersonaId:state.focusPersonaId,questionRounds:state.questionRounds,currentQuestions:state.questions});
       setContext(mergeContextPatch(getContext(),result));
+      state.verified=result.verification?.checked===true;
       state.questions=state.questionRounds>=3?[]:result.questions||[];
       if(state.questions.length)state.questionRounds=Math.min(3,state.questionRounds+1);
       state.messages.push({role:'assistant',text:result.reply,questions:state.questions});

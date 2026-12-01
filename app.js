@@ -10,6 +10,7 @@ import {renderCaseReferences} from './case_sources.js';
 import {extractPlanBasics} from './plan_context.js';
 import {renderPersonaSummary} from './persona_profile.js';
 import {downloadFinalPdf} from './pdf_export.js';
+import {newPersona,ensurePersonaNames,toggleBehaviorText} from './persona_identity.js';
 
 const app = document.querySelector('#app');
 
@@ -22,11 +23,10 @@ const icons = {
 import {PERSONA_KEYWORDS as personaKeywords} from './persona_keywords.js';
 import {buildLessonScenes,findLessonScene} from './lesson_scenes.js';
 import {renderIntegrationPanel} from './integration_stage.js';
-const newPersona = () => ({ id:crypto.randomUUID(), keywords:[], description:'' });
 
 const state = {
   stage: 1, file: null, filename: '', plan: '', formattedBefore: null, originalPdfUrl:'', planMode: 'formatted', view: 'before',
-  context: { studentPersonas:[newPersona(), newPersona(), newPersona()] }, teacher: null, teachers: [], students: [], points: [], pointIndex: 0,
+  context: { studentPersonas:ensurePersonaNames(Array.from({length:3},()=>({id:crypto.randomUUID(),keywords:[],description:''}))) }, teacher: null, teachers: [], students: [], points: [], pointIndex: 0,
   attentionNote: '', attentionNotes: {}, customPointDraft:'', transcript: [], feedback: '', feedbackTranscript: '', summary: '', proposals: [], decisions: {}, final: null,
   discussions:{}, selectedProposalId:'', discussionDrafts:{}, pendingRevision:{},pendingRevisionReferences:{}, discussionBusy:false,
   scenes:[],sceneIndex:0,targetStudentIds:[],integration:{subjects:[],turns:[],draft:'',status:'',busy:false},integrationQuote:'',
@@ -35,13 +35,21 @@ const state = {
 
 const playback = {
   playing: false, inFlight: false, pumping: false, controller: null,
-  pendingDirection: '', manualRequested: false, speed: 1, lastTurnAt: 0
+  pendingDirection: '', manualRequested: false, speed: 1, lastTurnAt: 0,
+  mode:'observe', guidance:'', intervention:null, targets:[], skipWhenReady:false
 };
 const voice = { recognition:null, stream:null, chunks:[], discard:false, processing:false, status:'마이크로 녹음한 음성은 AI에서 전사하고, 원문 근거만 항목으로 정리합니다.' };
 let accessCode = '';
 const contextAssistant = createContextAssistant({api,getContext:()=>state.context,setContext:value=>{state.context=value;},render:()=>{if(state.stage===2){rerenderPreservingScroll();const messages=document.querySelector('.context-messages');if(messages)messages.scrollTop=messages.scrollHeight;}},toast,blobBase64});
 const speedSteps = [0.5, 0.8, 1.0, 1.2, 1.5];
-const lessonOpening=createLessonOpening({api,getPayload:()=>({plan:state.plan,context:state.context,teacher:state.teacher,point:activePoint()}),onChange:()=>{if(state.stage===4){const slot=document.querySelector('#lesson-opening-slot');if(slot)slot.innerHTML=lessonOpening.markup();updatePlaybackUi();}},onPause:()=>{playback.playing=false;updatePlaybackUi();},onReady:()=>{if(state.stage===4)toast('음성 수업이 모두 준비됐습니다.',false);},onComplete:script=>{if(state.stage!==4)return;state.transcript.push({speaker:'주교사',role:'teacher',kind:'opening',sceneId:activePoint().id,text:script,meta:lessonOpening.state.skipped?'대본으로 수업 검토':'1~3분 가상 수업'});if(playback.playing||playback.manualRequested)void pumpSimulation();}});
+const lessonOpening=createLessonOpening({api,getPayload:()=>({plan:state.plan,context:state.context,teacher:state.teacher,point:activePoint()}),onChange:()=>{
+  if(state.stage!==4)return;
+  const slot=document.querySelector('#lesson-opening-slot');if(slot)slot.innerHTML=lessonOpening.markup();updatePlaybackUi();
+  if(playback.skipWhenReady&&lessonOpening.state.script&&!lessonOpening.state.completed){
+    const sceneId=activePoint().id;
+    queueMicrotask(()=>{if(state.stage===4&&activePoint().id===sceneId&&playback.skipWhenReady){playback.skipWhenReady=false;lessonOpening.skip();}});
+  }
+},onPause:()=>{playback.playing=false;updatePlaybackUi();},onReady:()=>{if(state.stage===4)toast('음성 수업이 모두 준비됐습니다.',false);},onComplete:script=>{if(state.stage!==4)return;state.transcript.push({speaker:'주교사',role:'teacher',kind:'opening',sceneId:activePoint().id,text:script,meta:lessonOpening.state.skipped?'대본으로 수업 검토':'1~3분 가상 수업'});if(playback.playing||playback.manualRequested)void pumpSimulation();}});
 
 const stageLabels = { 2: '수업 맥락', 3: '주의 지점', 4: '시뮬레이션', 5: '교사 피드백', 6: 'AI 제안 확인', 7: '계획서 완성' };
 
@@ -126,6 +134,7 @@ function brand() {
 function renderIntro() {
   app.innerHTML = `<div class="app-shell">${brand()}<main class="intro"><div class="eyebrow">STATIC LESSON DESIGN DEMO</div><div class="intro-grid"><section><h1>수업 전에,<br><em>학생의 반응을</em><br>미리 만나보세요.</h1><p class="intro-copy">예시 계획서 또는 TXT·MD 문서로 학생 반응 탐색 흐름을 체험해 보세요. 교사의 수업 방식과 피드백을 반영해 계획서를 함께 다듬습니다.</p><div class="intro-chips"><span>교사 페르소나</span><span>다양한 학생 관점</span><span>수정 전후 비교</span></div></section><section class="upload-card"><div class="upload-card-head"><div><div class="step-kicker">STEP 01 · 시작하기</div><h2>AI융합수업설계지도안 초안 업로드</h2><p>가지고 있는 계획서에서 수업 탐색을 시작합니다.</p></div><div class="doc-icon">${icons.file}</div></div><div class="dropzone" id="dropzone"><div class="upload-graphic">${icons.upload}</div><strong>파일을 이곳에 끌어다 놓으세요</strong><small>PDF, Word(DOCX), TXT, MD · 최대 8MB</small><label class="file-label" for="file-input">파일 선택하기</label><input type="file" id="file-input" accept=".pdf,.docx,.txt,.md" hidden></div>${state.file ? `<div class="selected-file"><span>📄 ${esc(state.file.name)} · ${(state.file.size / 1024).toFixed(0)}KB</span><button type="button" data-action="remove-file">삭제</button></div>` : ''}<button type="button" class="primary" data-action="upload" ${state.file ? '' : 'disabled'}>초안 업로드하고 계속하기 →</button><p class="upload-note">TXT·MD는 브라우저에서 읽습니다. PDF·DOCX는 내용을 분석하지 않고 예시 계획서로 체험합니다. 입력 내용은 서버로 전송되지 않고 새로고침하면 사라집니다.</p></section></div><div class="flow-teaser"><article><span class="flow-no">01</span><div><b>맥락을 더하고</b><p>환경, 학생 특성, 교사의 수업 방식을 입력합니다.</p></div></article><article><span class="flow-no">02</span><div><b>반응을 탐색하고</b><p>주의 지점을 골라 모의수업을 살펴봅니다.</p></div></article><article><span class="flow-no">03</span><div><b>계획서를 발전시킵니다</b><p>교사가 승인한 제안으로 수정본을 만듭니다.</p></div></article></div></main></div>`;
   document.querySelector('[data-action="upload"]').insertAdjacentHTML('afterend', '<button type="button" class="secondary demo-sample-button" data-action="sample">예시 계획서로 바로 체험하기</button>');
+  document.querySelector('.upload-card-head p').insertAdjacentHTML('afterend','<p class="aiedap-guide"><a href="https://www.aiedap.or.kr" target="_blank" rel="noopener noreferrer">https://www.aiedap.or.kr</a> &gt; 마이페이지 &gt; 나의 수업 보관함에 생성된 AI융합수업설계지도안 PDF 활용</p>');
   document.querySelector('.eyebrow').textContent = '초등교사를 위한 AI 수업연구실';
   document.querySelector('.intro-copy').textContent = '초등 수업계획서를 올리고 교사·학생 페르소나와 모의수업을 탐색해 보세요. 초등 교육과정과 우수 수업사례를 참고해 계획서를 함께 다듬습니다.';
   document.querySelector('.upload-note').textContent = 'PDF·DOCX·TXT·MD의 실제 내용을 AI가 분석합니다. 입력과 음성은 API 처리에 전송되지만 이 앱은 파일·대화·연구 로그를 저장하지 않습니다.';
@@ -274,7 +283,7 @@ function attentionStage() {
 }
 
 function turnMarkup(turn) {
-  if(turn.role==='user')return `<div class="teacher-intervention"><strong>선생님의 개입</strong><p>${esc(turn.text)}</p></div>`;
+  if(turn.role==='user')return `<div class="teacher-intervention"><strong>선생님의 개입 · ${turn.mode==='direct'?'직접 대화':'방향 제시'}</strong><div class="intervention-target">대상: ${esc(turn.targetNames?.join(' · ')||(turn.targetStudentIds?.length?state.students.filter(s=>turn.targetStudentIds.includes(s.id)).map(s=>s.name).join(' · '):'전체 학생'))}</div><p>${esc(turn.text)}</p></div>`;
   const student = state.students.find(item => item.id === turn.studentId);
   const keywordText = student?.personaKeyword || student?.learningPreference || student?.priorKnowledge || '다양한 관점';
   const keywords = keywordText.split(' · ').map(value => value.trim()).filter(Boolean);
@@ -286,7 +295,7 @@ function turnMarkup(turn) {
 function activePoint(){return {...state.points[state.pointIndex],...(state.scenes[state.sceneIndex]||{}),teacherNote:state.attentionNote};}
 function sceneTranscript(){return state.transcript.filter(t=>t.sceneId===activePoint().id);}
 function studentTargets(){
-  const seen=state.students.filter(s=>state.transcript.some(t=>t.studentId===s.id));
+  const seen=state.students;
   return seen.length?`<div class="target-students" aria-label="반응을 볼 학생 선택"><button type="button" data-target-student="all" aria-pressed="${!state.targetStudentIds.length}">전체 학생</button>${seen.map(s=>`<button type="button" data-target-student="${esc(s.id)}" aria-pressed="${state.targetStudentIds.includes(s.id)}">${esc(s.name)} <span>(${esc(truncate(s.personaKeyword||s.contextNote||'설정한 가상 학생',65))})</span></button>`).join('')}</div>`:'<p class="field-help">학생 반응이 나타나면 여기서 대화할 학생을 선택할 수 있습니다.</p>';
 }
 function showPersonaProfile(id){
@@ -317,7 +326,7 @@ function simulationStage() {
   const point=activePoint(),last=state.sceneIndex>=state.scenes.length-1;
   return `<div class="stage-scroll simulation-scroll"><div class="stage-overline">STEP 04 · SIMULATION</div><h2 class="stage-heading">학생들은 어떻게 반응할까요?</h2><p class="stage-desc">수업 또는 대본을 확인한 뒤 학생들의 반응을 살펴보세요. 다음 교사 피드백 단계에서 교과 교사의 의견도 참고할 수 있습니다.</p><div class="focus-card"><div class="label">수업 장면 ${state.sceneIndex+1} / ${state.scenes.length}</div><strong>${esc(point.title)}</strong><p>${esc(point.quote)}</p></div><div id="lesson-opening-slot">${lessonOpening.markup()}</div><div class="transcript" aria-live="polite">${sceneTranscript().filter(t=>t.kind!=='opening').map(turnMarkup).join('')}</div></div>
   <div class="chat-box simulation-chat"><div class="chat-head"><div><h3>마스터 채팅</h3><p class="master-instruction">반응을 더 보고 싶은 사람과 어떤 점이 궁금한지 자유롭게 입력해보세요.</p><p class="master-intervention-hint"><strong>학생들의 반응에 대해서 실제로 유저가 개입하면 어떤 반응을 보일지도 확인해볼 수 있습니다</strong></p></div><div class="chat-controls"><div class="speed-control"><label for="chat-speed">대화 속도 <output id="speed-value">${playback.speed.toFixed(1)}×</output></label><input type="range" id="chat-speed" min="0" max="4" step="1" value="${speedSteps.indexOf(playback.speed)}" aria-label="대화 속도"><div class="speed-ticks">${speedSteps.map(v=>`<span>${v.toFixed(1)}</span>`).join('')}</div></div><button type="button" class="play-control ${playback.playing?'playing':''}" data-action="toggle-play" aria-pressed="${playback.playing}">${playback.playing?'■ 정지':'▶ 재생'}</button></div></div>
-  <p class="chat-example">예: “사전지식이 적은 학생의 반응을 더 자세히 보여줘”</p><div class="chat-settings"><span id="simulation-status" role="status"></span><span>검증을 거친 가상 학생 반응입니다.</span></div><div id="student-targets">${studentTargets()}</div><div class="chat-row"><input class="chat-input" id="direction" aria-label="시뮬레이션 추가 요청" placeholder="학생에게 직접 설명하거나 질문해 보세요"><button type="button" data-action="send-direction" aria-label="요청 보내기">↗</button></div></div>
+  <p class="chat-example">예: “사전지식이 적은 학생의 반응을 더 자세히 보여줘”</p><div class="chat-settings"><span id="simulation-status" role="status"></span><span>검증을 거친 가상 학생 반응입니다.</span></div><div id="student-targets">${studentTargets()}</div><div class="chat-row"><input class="chat-input" id="direction" aria-label="시뮬레이션 추가 요청" maxlength="1200" placeholder="학생에게 할 말이나 대화의 방향을 입력하세요"></div><div class="intervention-actions"><button type="button" class="primary" data-action="send-direct">직접 가상학생이랑 대화하기</button><button type="button" class="secondary" data-action="send-direction">방향만 제시하기 <span>(가상교사-가상학생 대화 관찰)</span></button></div><p class="intervention-help">직접 대화는 학생의 답변 뒤 선생님의 다음 입력을 기다립니다. 방향 제시는 가상교사와 학생의 대화가 이어집니다.</p></div>
   <div class="panel-footer"><button class="text-button" data-action="back-attention">← 다른 지점 보기</button><div class="simulation-next-actions"><button class="secondary" data-action="next-scene" ${last?'disabled':''}>${last?'마지막 장면':'다음 장면 →'}</button><button class="primary inline" data-action="to-feedback">교사 피드백 →</button></div></div>`;
 }
 
@@ -401,12 +410,12 @@ function updatePlaybackUi() {
   if (state.stage !== 4) return;
   const button = document.querySelector('.play-control');
   if (button) {
-    button.textContent = playback.playing ? '■ 정지' : '▶ 재생';
-    button.classList.toggle('playing', playback.playing);
-    button.setAttribute('aria-pressed', String(playback.playing));
+    button.textContent = playback.playing || playback.inFlight ? '■ 정지' : playback.mode==='direct'?'▶ 관찰 재생':'▶ 재생';
+    button.classList.toggle('playing', playback.playing||playback.inFlight);
+    button.setAttribute('aria-pressed', String(playback.playing||playback.inFlight));
   }
   const status = document.querySelector('#simulation-status');
-  if (status) status.textContent = !lessonOpening.state.completed ? (playback.pendingDirection?'마스터 요청을 받았습니다. 음성 수업 후 반응에 반영합니다.':lessonOpening.state.phase==='preparing'?'주교사의 대본과 음성을 준비 중입니다':lessonOpening.state.phase==='playing'?'주교사 음성 수업 중 · 완료 후 반응 시작':'주교사 음성 수업을 재생해 주세요') : playback.pendingDirection ? '마스터 요청이 다음 반응에 반영됩니다' : playback.inFlight ? '학생 반응과 대화 품질을 검토 중입니다' : playback.playing ? '재생 중 · AI 대화가 이어집니다' : '일시정지 상태입니다';
+  if (status) status.textContent = !lessonOpening.state.completed ? (playback.skipWhenReady?'개입을 받았습니다. 대본 검증이 끝나면 음성을 건너뛰고 바로 반응합니다.':lessonOpening.state.phase==='preparing'?'주교사의 대본과 음성을 준비 중입니다':lessonOpening.state.phase==='playing'?'주교사 음성 수업 중 · 완료 후 반응 시작':'주교사 음성 수업을 재생해 주세요') : playback.inFlight ? '개입 대상과 대화 문맥·반복 여부를 검토 중입니다' : playback.manualRequested?'선택한 학생의 반응을 준비합니다' : playback.playing ? (playback.mode==='guide'?'제시한 방향으로 가상교사와 학생의 대화가 이어집니다':'재생 중 · AI 대화가 이어집니다') : playback.mode==='direct'?'직접 대화 · 선생님의 다음 입력을 기다립니다':'일시정지 상태입니다';
   const next = document.querySelector('[data-action="next-scene"]');
   if (next) next.disabled = state.sceneIndex>=state.scenes.length-1;
 }
@@ -443,8 +452,10 @@ async function runSimulationCycle(direction = '') {
   try {
     await apiStream('simulate-stream', {
       plan:state.plan, context:state.context, teacher:state.teacher,
-      students:state.students,point:activePoint(),targetStudentIds:state.targetStudentIds,
+      students:state.students,point:activePoint(),targetStudentIds:[...playback.targets],
       transcript:sceneTranscript().filter(t=>t.kind!=='opening').slice(-36),direction,
+      interactionMode:playback.mode,intervention:playback.intervention,
+      questionHistory:sceneTranscript().filter(t=>t.kind!=='opening'&&(t.role!=='user'||t.mode==='direct')).flatMap(t=>t.text.match(/[^.!?\n]*[?？]/g)||[]).slice(-160),
       opening:{script:lessonOpening.state.script,completed:lessonOpening.state.completed,skipped:lessonOpening.state.skipped}
     }, async turn => {
       const remaining = playback.lastTurnAt ? Math.max(0, 1100 / playback.speed - (Date.now() - playback.lastTurnAt)) : 0;
@@ -471,7 +482,7 @@ async function pumpSimulation() {
   playback.pumping = true;const sceneId=activePoint().id;
   try {
     while (state.stage === 4 && activePoint().id===sceneId&&lessonOpening.state.completed&&(playback.playing || playback.manualRequested)) {
-      const direction = playback.pendingDirection;
+      const direction = playback.pendingDirection || (playback.mode==='guide'?playback.guidance:'');
       playback.pendingDirection = '';
       playback.manualRequested = false;
       updatePlaybackUi();
@@ -487,7 +498,8 @@ async function pumpSimulation() {
 function stopPlayback(clearDirection = false) {
   playback.playing = false;
   playback.manualRequested = false;
-  if (clearDirection) playback.pendingDirection = '';
+  playback.pendingDirection='';playback.skipWhenReady=false;
+  if (clearDirection) {playback.mode='observe';playback.guidance='';playback.intervention=null;playback.targets=[];}
   playback.controller?.abort();playback.controller=null;playback.inFlight=false;
   lessonOpening.pause();
   updatePlaybackUi();
@@ -499,22 +511,30 @@ document.addEventListener('visibilitychange', () => {
 
 function startPlayback() {
   if (state.stage !== 4) return;
+  if(playback.mode==='direct'){playback.mode='observe';playback.intervention=null;playback.guidance='';}
+  playback.targets=[...state.targetStudentIds];
   playback.playing = true;
   updatePlaybackUi();
   if(!lessonOpening.state.completed)void lessonOpening.resume();else void pumpSimulation();
 }
 
-function sendDirection() {
+function sendDirection(mode='guide') {
   const input = document.querySelector('#direction');
   const direction = input?.value.trim();
   if (!direction) return;
   quietLog('master_chat_submitted', { direction, pointId:state.points[state.pointIndex]?.id, playing:playback.playing });
-  playback.pendingDirection = [playback.pendingDirection, direction].filter(Boolean).join('\n').slice(-500);
-  appendTurn({speaker:'선생님',role:'user',kind:'intervention',text:direction,targetStudentIds:[...state.targetStudentIds]});
+  stopPlayback();
+  const targetStudentIds=[...state.targetStudentIds];
+  const intervention={id:crypto.randomUUID(),mode,text:direction,targetStudentIds,targetNames:state.students.filter(s=>!targetStudentIds.length||targetStudentIds.includes(s.id)).map(s=>s.name)};
+  playback.mode=mode;playback.intervention=intervention;playback.targets=targetStudentIds;
+  playback.pendingDirection=direction;playback.guidance=mode==='guide'?direction:'';
+  playback.playing=mode==='guide';playback.manualRequested=true;playback.lastTurnAt=0;
+  appendTurn({speaker:'선생님',role:'user',kind:'intervention',...intervention});
   input.value = '';
-  if (!playback.playing) playback.manualRequested = true;
   updatePlaybackUi();
-  void pumpSimulation();
+  if(lessonOpening.state.completed)void pumpSimulation();
+  else if(lessonOpening.state.script)lessonOpening.skip();
+  else {playback.skipWhenReady=true;void lessonOpening.resume();}
 }
 
 function updateVoiceUi() {
@@ -673,6 +693,10 @@ app.addEventListener('change', event => {
   if (event.target.id === 'context-reviewed') {contextAssistant.state.reviewed=event.target.checked;rerenderPreservingScroll();}
   if (event.target.id === 'file-input') setFile(event.target.files[0]);
   if (event.target.id === 'chat-speed') quietLog('simulation_speed_changed', { speed:playback.speed });
+  if(event.target.hasAttribute('data-persona-behavior')){
+    const field=event.target.closest('[data-persona-card]').querySelector('[data-persona-description]');
+    field.value=toggleBehaviorText(field.value,event.target.value,event.target.checked);
+  }
   if (event.target.closest('#context-form')) state.context = readContextForm(event.target.form,state.context);
 });
 
@@ -697,7 +721,7 @@ app.addEventListener('submit', event => {
 
 app.addEventListener('keydown', event => {
   if (event.target.id === 'direction' && event.key === 'Enter') {
-    event.preventDefault(); sendDirection();
+    event.preventDefault(); sendDirection('direct');
   }
   if (event.target.id === 'proposal-question' && event.key === 'Enter') {
     event.preventDefault(); void sendDiscussion();
@@ -731,7 +755,7 @@ app.addEventListener('click', event => {
   else if (action === 'add-persona') {
     state.context = readContextForm(document.querySelector('#context-form'),state.context);
     if (state.context.studentPersonas.length >= 8) return toast('가상 학생은 최대 8명까지 설정할 수 있습니다.');
-    state.context.studentPersonas.push(newPersona());
+    state.context.studentPersonas.push(newPersona(state.context.studentPersonas));
     quietLog('student_persona_added', { count:state.context.studentPersonas.length });
     render();
     document.querySelector('.persona-editor:last-child')?.scrollIntoView({ block:'nearest' });
@@ -746,11 +770,12 @@ app.addEventListener('click', event => {
   else if (action === 'back-context') { state.stage = 2; render(); }
   else if (action === 'start-simulation') { startScene(findLessonScene(state.scenes,state.points[state.pointIndex]),true); }
   else if (action === 'back-attention') { stopPlayback(true); state.stage = 3; render(); }
-  else if (action === 'toggle-play') { quietLog(playback.playing ? 'simulation_paused' : 'simulation_resumed', { pointId:state.points[state.pointIndex]?.id, transcriptLength:state.transcript.length }); playback.playing ? stopPlayback() : startPlayback(); }
+  else if (action === 'toggle-play') { quietLog(playback.playing ? 'simulation_paused' : 'simulation_resumed', { pointId:state.points[state.pointIndex]?.id, transcriptLength:state.transcript.length }); playback.playing || playback.inFlight || lessonOpening.state.phase==='preparing' ? stopPlayback() : startPlayback(); }
   else if (action === 'next-scene') { if(state.sceneIndex<state.scenes.length-1)startScene(state.sceneIndex+1); }
   else if(action==='skip-lesson'){playback.playing=true;lessonOpening.skip();}
   else if(action==='review-integration')void reviewIntegration();
-  else if (action === 'send-direction') sendDirection();
+  else if (action === 'send-direction') sendDirection('guide');
+  else if (action === 'send-direct') sendDirection('direct');
   else if (action === 'to-feedback') { stopPlayback(true); state.stage = 5; render(); }
   else if (action === 'toggle-voice') { voice.recognition ? stopVoiceRecording() : void startVoiceRecording(); }
   else if (action === 'back-simulation') { if (voice.recognition || voice.processing || state.integration.busy) return toast('녹음과 교과 의견 검토가 끝난 뒤 시뮬레이션으로 돌아가 주세요.'); state.stage = 4; render(); }
