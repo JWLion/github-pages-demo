@@ -52,7 +52,7 @@ test('targeted student responses undergo independent review; rejected repetition
 test('final plan repairs a missing request and verifies it again before returning',async()=>{
   const original=globalThis.fetch;let writes=0,checks=0;const request='짝과 먼저 의견을 나누는 시간을 추가해 주세요.';
   globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;const p=JSON.parse(options.body),data=JSON.parse(p.input);if(p.text.format.name==='final'){writes++;return output({title:'물 절약',revisedPlan:plan+(writes>1?'\n짝과 먼저 의견을 나누는 시간을 갖는다.':''),changeLog:[request],sessionExamples:[],studentOpinions:[]});}
-    if(p.text.format.name==='finalReview'){checks++;return output({checks:data.requirements.map(r=>({requestId:r.id,status:writes>1?'reflected':'missing',evidenceIds:writes>1?[data.evidence.find(e=>e.text.includes('짝과 먼저')).id]:[],reason:writes>1?'본문에 반영':'변경 기록에만 있고 본문에는 없음'})),issues:[]});}
+    if(p.text.format.name==='finalReview'){checks++;return output({approved:true,complete:true,grounded:true,consistent:true,checks:data.requirements.map(r=>({requestId:r.id,status:writes>1?'reflected':'missing',evidenceIds:writes>1?[data.evidence.find(e=>e.text.includes('짝과 먼저')).id]:[],reason:writes>1?'본문에 반영':'변경 기록에만 있고 본문에는 없음'})),issues:[]});}
     return output({title:'물 절약',identity:{schoolLevel:'초등학교'},objectives:[],evaluation:[],flow:[],notes:[]});};
   try{const r=await call('final',{plan,context:{},feedback:request,approved:[]});assert.equal(r.status,200);const result=await r.json();assert.equal(writes,2);assert.equal(checks,2);assert.equal(result.validation.repairCount,1);assert.ok(result.validation.checks.every(c=>c.reflected));assert.match(result.revisedPlan,/짝과 먼저/);}finally{globalThis.fetch=original;}
 });
@@ -63,6 +63,6 @@ test('coverage cannot be faked by a change log or fabricated evidence',()=>{
 });
 
 test('unresolved final requests fail after bounded repair without exposing a draft',async()=>{
-  const original=globalThis.fetch;let writes=0;globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;const p=JSON.parse(options.body),data=JSON.parse(p.input);if(p.text.format.name==='final'){writes++;return output({title:'수업',revisedPlan:plan,changeLog:[],sessionExamples:[],studentOpinions:[]});}return output({checks:data.requirements.map(r=>({requestId:r.id,status:'missing',evidenceIds:[],reason:'반영 안 됨'})),issues:[]});};
+  const original=globalThis.fetch;let writes=0;globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;const p=JSON.parse(options.body),data=JSON.parse(p.input);if(p.text.format.name==='final'){writes++;return output({title:'수업',revisedPlan:plan,changeLog:[],sessionExamples:[],studentOpinions:[]});}return output({approved:true,complete:true,grounded:true,consistent:true,checks:data.requirements.map(r=>({requestId:r.id,status:'missing',evidenceIds:[],reason:'반영 안 됨'})),issues:[]});};
   try{const r=await call('final',{plan,context:{},feedback:'학생이 서로 질문하는 시간을 추가해 주세요.',approved:[]});assert.equal(r.status,400);const result=await r.json();assert.equal(result.revisedPlan,undefined);assert.equal(writes,3);}finally{globalThis.fetch=original;}
 });

@@ -25,15 +25,25 @@ export function finalEvidence(result){
   const lines=[...String(result.revisedPlan||'').split(/\n+/),...(result.sessionExamples||[]).flatMap(e=>[e.example,e.teachingUse])].map(s=>String(s||'').trim()).filter(s=>compact(s).length>=4);
   return [...new Set(lines)].map((text,i)=>({id:`e${i+1}`,text}));
 }
+const totalMinutes=text=>String(text||'').match(/(?:전체|총)\s*(?:수업\s*)?시간(?:을|은|이|:|：|\s)*(?:정확히\s*)?(\d+)\s*분/);
+export function explicitRequestConflicts(requirements){
+  const feedback=requirements.filter(r=>r.source==='교사 피드백');
+  const text=feedback.map(r=>r.text).join(' ');
+  // Only enforce explicit simultaneous constraints for the same lesson. A later
+  // correction, alternative, or separately numbered lesson is not a conflict.
+  if(!/동시에|동일한\s*수업/.test(text)||!/(?:모두|둘\s*다|두\s*(?:시간\s*)?조건)[^.]*?(?:충족|유지|반영)/.test(text)||/\d+\s*차시|예를\s*들|가정|만약/.test(text))return [];
+  const minutes=[...new Set(feedback.map(r=>totalMinutes(r.text)?.[1]).filter(Boolean))];
+  return minutes.length>1?[`같은 수업의 전체 시간을 ${minutes.join('분과 ')}분으로 동시에 맞출 수 없습니다. 적용할 수업 시간 하나를 정해 피드백을 수정해 주세요.`]:[];
+}
 // Check explicit "within this stage" durations independently of the LLM verdict.
 // Scope to unambiguous stage headings/table rows; multiple lessons need semantic review.
 export function explicitTimingIssues(result,requirements){
-  const plan=String(result.revisedPlan||''),issues=[];
+  const plan=String(result.revisedPlan||'').replace(/\*\*/g,''),issues=[];
   for(const request of requirements){
     const expected=request.text.match(/(도입|전개|정리)(?:\s*단계)?\s*(\d+)\s*분\s*중/);
     if(!expected)continue;
-    const pattern=new RegExp('(?:^|\\n)\\s*(?:#{1,6}\\s*|\\|\\s*)?'+expected[1]+'(?:\\s*단계)?\\s*(?:\\||[:：]|\\()?\\s*(\\d+)\\s*분','g');
-    const times=[...plan.matchAll(pattern)].map(m=>Number(m[1]));
+    const pattern=new RegExp('(?:^|\\n)\\s*(?:#{1,6}\\s*|[|*-]\\s*)?'+expected[1]+'(?:\\s*단계)?\\s*(?:[|:：-]|\\()?\\s*(?:약\\s*)?(\\d+)\\s*분','g');
+    const times=[...new Set([...plan.matchAll(pattern)].map(m=>Number(m[1])))];
     if(times.length===1&&times[0]!==Number(expected[2]))issues.push(`${request.id}: ${expected[1]} ${expected[2]}분 안의 활동을 요청했지만 결과는 ${times[0]}분입니다. 전체 시간에 활동 시간을 더하지 말고 해당 단계 안에 포함하세요.`);
   }
   return issues;
@@ -44,7 +54,7 @@ export function checkCoverage(review,requirements,result){
   return requirements.map(r=>{
     const check=review.checks?.find(c=>c.requestId===r.id);
     const quotes=Array.isArray(check?.evidenceIds)?check.evidenceIds.map(id=>evidence.find(e=>e.id===id)?.text):[];
-    const reflected=check?.status==='reflected'&&quotes.length>0&&quotes.every(q=>compact(q).length>=4&&target.includes(compact(q)));
+    const reflected=check?.status==='reflected'&&Boolean(check.reason?.trim())&&quotes.length>0&&quotes.every(q=>compact(q).length>=4&&target.includes(compact(q)));
     const notApplicable=check?.status==='not_applicable'&&r.source==='교사 피드백'&&Boolean(check.reason)&&!/[주해]세요|바꾸|추가|유지|반영|제외|수정|해야|하지\s*않|하지\s*말|원해|싶/.test(r.text);
     return {...r,reflected,notApplicable,evidenceQuote:reflected?quotes.join(' … '):'',reason:check?.status==='reflected'&&!reflected?'검증 결과의 근거가 실제 본문과 일치하지 않습니다.':check?.reason||'반영 근거를 확인하지 못했습니다.'};
   });

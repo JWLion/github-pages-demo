@@ -44,6 +44,8 @@ test('an activity inside a requested stage cannot silently extend that stage',()
   const requests=[{id:'r1',text:'정리 10분 중 2분은 짝 발표에 사용한다.'}];
   assert.equal(explicitTimingIssues({revisedPlan:'### 정리 (12분)\n짝 발표 2분'},requests).length,1);
   assert.equal(explicitTimingIssues({revisedPlan:'| 정리 | 12분 | 짝 발표 2분 |'},requests).length,1);
+  assert.equal(explicitTimingIssues({revisedPlan:'### 정리 (약 12분)\n짝 발표 2분'},requests).length,1);
+  assert.equal(explicitTimingIssues({revisedPlan:'| **정리** | 약 12분 | 짝 발표 2분 |'},requests).length,1);
   assert.deepEqual(explicitTimingIssues({revisedPlan:'### 정리 (10분)\n짝 발표 2분, 나눔 8분'},requests),[]);
 });
 test('autofill reviews actual grounded fields, repairs semantic omissions and preserves previous context',async()=>{
@@ -112,7 +114,7 @@ test('a reviewed final plan is still withheld when its display layout loses cont
     if(p.text.format.name==='final')return output({title:'차가운 컵 관찰',revisedPlan:plan,changeLog:[],sessionExamples:[],studentOpinions:[]});
     if(p.text.format.name==='finalReview'){
       assert.deepEqual(data.students,[]);assert.deepEqual(data.transcript,[]);
-      return output({checks:[],issues:[]});
+      return output({...ok,checks:[],issues:[]});
     }
     if(p.text.format.name==='layout'){layouts++;return output({title:'차가운 컵 관찰',identity:{},objectives:[],evaluation:[],flow:[],notes:[]});}
     assert.equal(p.text.format.name,'outputReview');assert.equal(data.operation,'layout');

@@ -88,7 +88,7 @@ test('teacher feedback, discussion, and approved final changes remain distinct',
       assert.equal(data.approved.length, 1);
       return response(JSON.stringify({ title:'물의 순환', revisedPlan:revised, changeLog:['자료 안내'], sessionExamples:[{ session:'1차시', example:'물방울 관찰', teachingUse:'도입에서 사용' }], studentOpinions:[{ studentId:'s1', name:'김수현', bullets:['축이 헷갈린다고 질문했다.'] }] }));
     }
-    if(name==='finalReview'){const data=JSON.parse(input.input);return response(JSON.stringify({checks:data.requirements.map(r=>({requestId:r.id,status:'reflected',evidenceIds:[data.evidence.find(e=>e.text.includes(r.source==='교사 피드백'?'물방울을 관찰한다.':'축과 단위를 먼저 확인한다.')).id],reason:'본문 반영'})),issues:[]}));}
+    if(name==='finalReview'){const data=JSON.parse(input.input);return response(JSON.stringify({approved:true,complete:true,grounded:true,consistent:true,checks:data.requirements.map(r=>({requestId:r.id,status:'reflected',evidenceIds:[data.evidence.find(e=>e.text.includes(r.source==='교사 피드백'?'물방울을 관찰한다.':'축과 단위를 먼저 확인한다.')).id],reason:'본문 반영'})),issues:[]}));}
     if (name === 'layout') return response(JSON.stringify({ title:'물의 순환', identity:{ region:'', school:'', author:'', lessonTitle:'물의 순환', schoolLevel:'', subject:'', unit:'', topic:'', difficulty:'', lessonType:'', method:'', tools:'', sessions:'', duration:'' }, objectives:[], evaluation:[], flow:[], notes:[] }));
     throw Error(`unexpected model call ${name}`);
   };
