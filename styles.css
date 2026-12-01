@@ -349,6 +349,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .integration-quote { display:block; width:100%; text-align:left; border:0; border-left:3px solid #91bda0; background:#f0f7f1; padding:12px; font-size:13px; line-height:1.7; color:#466450; margin:10px 0 18px; }
 .integration-quote small { display:block; color:#7b8f80; margin-top:6px; }
 .integration-status { color:#567961; line-height:1.7; font-size:13px; }
+.teacher-consultation { margin:22px 0; padding:16px; border:1px solid #dbe8df; border-radius:12px; background:#fbfdfb; }
+.teacher-consultation > summary { color:#28624b; font-weight:700; cursor:pointer; line-height:1.6; }
+.teacher-consultation > .field-help { margin-top:12px; }
 .integration-cognition { margin:14px 0 0; padding:16px; background:#f4f8f6; border:1px solid #dbe8df; border-radius:12px; overflow-wrap:anywhere; }
 .integration-cognition h4 { margin:0 0 12px; color:#28624b; font-size:15px; }
 .integration-cognition dl { margin:0; font-size:13px; line-height:1.7; }

@@ -28,12 +28,12 @@ test('context form keeps hidden student traits when visible fields change',()=>{
   const original=globalThis.FormData;globalThis.FormData=class{*[Symbol.iterator](){yield ['subject','수학'];}};
   const context={specialistTeachers:['과학'],studentPersonas:[{id:'p1',traits:{emotion:'긴장함',misconceptions:'물방울이 컵에서 샌다고 생각함'},description:'이전 설명',keywords:['발표에 신중']}]};
   const card={dataset:{personaId:'p1'},querySelector:()=>({value:'새로 편집한 설명'}),querySelectorAll:()=>[{value:'성실성 · 계획적임'}]};
-  try{const next=readContextForm({querySelectorAll:()=>[card]},context);assert.equal(next.subject,'수학');assert.deepEqual(next.studentPersonas[0].traits,context.studentPersonas[0].traits);assert.deepEqual(next.studentPersonas[0].keywords,['성실성 · 계획적임']);assert.equal(next.studentPersonas[0].description,'새로 편집한 설명');assert.deepEqual(next.specialistTeachers,['과학']);}finally{globalThis.FormData=original;}
+  try{const next=readContextForm({querySelectorAll:()=>[card]},context);assert.equal(next.subject,'수학');assert.deepEqual(next.studentPersonas[0].traits,context.studentPersonas[0].traits);assert.deepEqual(next.studentPersonas[0].keywords,['발표에 신중','성실성 · 계획적임']);assert.equal(next.studentPersonas[0].description,'새로 편집한 설명');assert.deepEqual(next.specialistTeachers,['과학']);}finally{globalThis.FormData=original;}
 });
 test('Step 2 hides the long profile and teacher selector, exposes read-only profiles on demand',()=>{
   const persona={id:'a',keywords:['도전적임'],description:'사례를 좋아함',traits:{emotion:'기대함',name:'<script>가상 이름</script>'}};
   const assistant={messages:[],questions:[],changes:[],open:false};
   const html=renderContextStage({studentPersonas:[persona]},PERSONA_KEYWORDS,assistant);
-  assert.doesNotMatch(html,/data-persona-trait=|data-specialist|학생 특성 자세히 설정|함께 참여할 교과 교사/);assert.match(html,/show-persona-profile/);assert.match(html,/Big Five/);assert.match(html,/도전적임/);
+  assert.doesNotMatch(html,/data-persona-trait=|data-specialist|학생 특성 자세히 설정|함께 참여할 교과 교사/);assert.match(html,/show-persona-profile/);assert.match(html,/Big Five/);assert.doesNotMatch(html,/도전적임/);assert.match(html,/학생의 선행 지식상태/);assert.match(html,/수업시간에 떠듦/);
   const profile=renderPersonaSummary(persona,0);assert.match(profile,/기대함/);assert.match(profile,/사례를 좋아함/);assert.doesNotMatch(profile,/<script>|<textarea/);
 });

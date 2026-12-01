@@ -1,4 +1,5 @@
 import {PERSONA_CRITERIA as SOURCE_CRITERIA} from './persona_catalog.js';
+import {personaKnowledgeLevel} from './persona_keywords.js';
 export const PERSONA_CRITERIA=SOURCE_CRITERIA.filter(c=>c.id!=='major');
 export const PERSONA_FIELDS=PERSONA_CRITERIA.filter(c=>c.id!=='age').map(c=>c.id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -7,7 +8,7 @@ export function cleanTraits(traits={}) {
 }
 export function renderPersonaSummary(persona,index,simulationState){
   const traits=cleanTraits(persona.traits),known=PERSONA_CRITERIA.filter(c=>traits[c.id]);
-  return `<div class="profile-dialog-head"><h2 id="persona-profile-title">${esc(traits.name||`가상 학생 ${index+1}`)} 프로필</h2><button type="button" class="secondary" data-close-profile aria-label="프로필 닫기">닫기</button></div><p class="field-help">선생님이 선택하거나 알려주신 내용입니다. 현재 열린 작업에서만 유지됩니다.</p><h3>선택한 키워드</h3><div class="profile-keywords">${(persona.keywords||[]).map(k=>`<span class="persona-tag">${esc(k)}</span>`).join('')||'<p>아직 선택한 키워드가 없습니다.</p>'}</div>${persona.description?`<h3>선생님이 알려주신 특징</h3><p class="profile-description">${esc(persona.description)}</p>`:''}${known.length?`<h3>대화에서 정리한 특성</h3><dl class="profile-traits">${known.map(c=>`<dt>${esc(c.label)}</dt><dd>${esc(traits[c.id])}</dd>`).join('')}</dl>`:''}${simulationState?.memory?`<h3>가상 수업에서 나타난 반응</h3><p class="profile-description">${esc(simulationState.memory)}</p>${simulationState.emotion?`<p>현재 가상 반응의 정서: ${esc(simulationState.emotion)}</p>`:''}`:''}<p class="field-help">알려주지 않은 특성은 추정해서 채우지 않습니다. 실제 학생의 성격 진단이 아닙니다.</p>`;
+  return `<div class="profile-dialog-head"><h2 id="persona-profile-title">${esc(traits.name||`가상 학생 ${index+1}`)} 프로필</h2><button type="button" class="secondary" data-close-profile aria-label="프로필 닫기">닫기</button></div><p class="field-help">선생님이 선택하거나 알려주신 내용입니다. 현재 열린 작업에서만 유지됩니다.</p>${personaKnowledgeLevel(persona)?`<h3>학생의 선행 지식상태</h3><p>${esc(personaKnowledgeLevel(persona))}</p>`:''}<h3>선택한 키워드</h3><div class="profile-keywords">${(persona.keywords||[]).map(k=>`<span class="persona-tag">${esc(k)}</span>`).join('')||'<p>아직 선택한 키워드가 없습니다.</p>'}</div>${persona.description?`<h3>선생님이 알려주신 특징</h3><p class="profile-description">${esc(persona.description)}</p>`:''}${known.length?`<h3>대화에서 정리한 특성</h3><dl class="profile-traits">${known.map(c=>`<dt>${esc(c.label)}</dt><dd>${esc(traits[c.id])}</dd>`).join('')}</dl>`:''}${simulationState?.memory?`<h3>가상 수업에서 나타난 반응</h3><p class="profile-description">${esc(simulationState.memory)}</p>${simulationState.emotion?`<p>현재 가상 반응의 정서: ${esc(simulationState.emotion)}</p>`:''}`:''}<p class="field-help">알려주지 않은 특성은 추정해서 채우지 않습니다. 실제 학생의 성격 진단이 아닙니다.</p>`;
 }
 const questions={
   priorKnowledge:'이미 아는 개념, 헷갈리는 개념, 처음 접하는 개념을 각각 알려주세요.',
@@ -31,7 +32,7 @@ export function missingPersonaQuestions(context={},focusId='') {
   for(const p of candidates){
     const index=personas.indexOf(p)+1,traits=cleanTraits(p.traits);
     for(const c of PERSONA_CRITERIA){
-      if(!c.ask||!questions[c.id]||traits[c.id]||(c.id==='grade'&&context.grade))continue;
+      if((c.id==='priorKnowledge'&&personaKnowledgeLevel(p))||!c.ask||!questions[c.id]||traits[c.id]||(c.id==='grade'&&context.grade))continue;
       result.push(`가상 학생 ${index} · ${c.label}: ${questions[c.id]}`);
       if(result.length===3)return result;
     }
@@ -42,4 +43,4 @@ export function renderPersonaProfile(persona,index){
   const traits=cleanTraits(persona.traits),groups=[...new Set(PERSONA_CRITERIA.map(c=>c.category))];
   return `<details class="persona-profile"><summary>학생 특성 자세히 설정 · ${Object.keys(traits).length}개 입력</summary><p class="field-help">알고 있는 내용만 적어 주세요. 모르는 항목은 비워 두거나 “모름·미지정”으로 남길 수 있습니다. 나이는 학년으로 대신합니다.</p>${groups.map(group=>`<fieldset class="persona-trait-group"><legend>${esc(group)}</legend>${PERSONA_CRITERIA.filter(c=>c.category===group&&c.id!=='age').map(c=>`<div class="field"><label for="trait-${index}-${c.id}">${esc(c.label)}${c.ask?'':' · 선택'}</label><textarea id="trait-${index}-${c.id}" data-persona-trait="${c.id}" maxlength="1200" placeholder="${c.id==='grade'?'비워 두면 기본 정보의 학년을 사용합니다.':'선생님이 알려주신 내용만 반영합니다.'}">${esc(traits[c.id]||'')}</textarea><small class="field-help">${esc(hints[c.id]||'')}</small></div>`).join('')}</fieldset>`).join('')}</details><button class="secondary persona-ask" type="button" data-action="persona-questions" data-id="${esc(persona.id)}">이 학생의 부족한 정보 질문받기</button>`;
 }
-export const PERSONA_SIMULATION_RULES=`학생의 traits와 교사가 직접 입력한 설명이 페르소나의 근거다. 빈 항목을 실제 학생의 성격·성취·성별·가족사로 확정하지 않는다. 이름·성별에서 능력이나 행동을 추정하지 않는다. 나이는 초등 학년으로 대신한다. 초등학생의 구체적인 경험과 어휘 수준에 맞춰 반응한다. Big Five나 동기·몰입·자기효능감·스트레스 수치가 주어지면 발화에서는 점수가 아닌 행동으로 표현한다. 점수가 없으면 만들어내지 않는다. 성취수준과 선행지식, 성격 서술이 모순되면 단정하지 않는다. 혼동·오개념은 처음에 자신의 생각이 맞다고 믿되 반례나 추론 질문 등 실제 수업 근거를 접한 뒤에만 바뀐다. 이해 상태와 정서는 대화에 따라 변화할 수 있다. knowledgeChange에 설정한 전이 조건을 따르고, 직전 simulationState와 대화를 기억한다. 임의의 망각은 적용하지 않는다. simulationState는 가상 수업의 관찰 기록이며 실제 학생 진단이 아니다.`;
+export const PERSONA_SIMULATION_RULES=`학생의 traits와 교사가 직접 입력한 설명이 페르소나의 근거다. priorKnowledgeLevel의 상·중·하는 이 수업 주제의 선행지식 상태이며 지능·성격·인성 평가가 아니다. 교사가 선택한 떠들기·친구 방해·수업과 무관한 이야기·과제 미완료 같은 행동도 실제 가상 발화나 짧은 행동 묘사로 반영한다. 모든 반응을 모범 답변으로 바꾸거나 처음부터 협조적으로 교정하지 않는다. 교사의 개입이 있을 때 그 내용에 맞게 반응하며 단번에 완벽하게 개선되었다고 가정하지 않는다. Big Five만으로 문제 행동을 추론하지 않고 명시한 행동 설정에 따른다. 빈 항목을 실제 학생의 성격·성취·성별·가족사로 확정하지 않는다. 이름·성별에서 능력이나 행동을 추정하지 않는다. 나이는 초등 학년으로 대신한다. 초등학생의 구체적인 경험과 어휘 수준에 맞춰 반응한다. Big Five나 동기·몰입·자기효능감·스트레스 수치가 주어지면 발화에서는 점수가 아닌 행동으로 표현한다. 점수가 없으면 만들어내지 않는다. 성취수준과 선행지식, 성격 서술이 모순되면 단정하지 않는다. 혼동·오개념은 처음에 자신의 생각이 맞다고 믿되 반례나 추론 질문 등 실제 수업 근거를 접한 뒤에만 바뀐다. 이해 상태와 정서는 대화에 따라 변화할 수 있다. knowledgeChange에 설정한 전이 조건을 따르고, 직전 simulationState와 대화를 기억한다. 임의의 망각은 적용하지 않는다. simulationState는 가상 수업의 관찰 기록이며 실제 학생 진단이 아니다.`;

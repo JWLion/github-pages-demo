@@ -80,7 +80,7 @@ test('only latest teacher quotes can change fields; plan and invented values are
 test('personas retain only spoken traits and ambiguous environment claims are left blank',()=>{
   const quote='한국말이 아직 어렵대요';
   const r=groundContextResult({updates:[{field:'wifi',value:'사용 가능',sourceQuote:'인터넷은 사용 가능하지 않아요'},{field:'devices',value:'모둠별 기기',sourceQuote:'모둠별 기기는 없어요'}],studentPersonas:[{description:'한국어가 어려우므로 시각 자료와 협동학습을 선호한다.',keywords:['시각 자료 선호'],sourceQuote:quote}]},`인터넷은 사용 가능하지 않아요. 모둠별 기기는 없어요. ${quote}`,[],SUBJECTS);
-  assert.deepEqual(r.updates,[]);assert.equal(r.studentPersonas[0].description,quote);assert.deepEqual(r.studentPersonas[0].keywords,[]);
+  assert.deepEqual(r.updates.map(u=>[u.field,u.value]),[['wifi','사용 어려움']]);assert.equal(r.studentPersonas[0].description,quote);assert.deepEqual(r.studentPersonas[0].keywords,[]);
 });
 
 test('integration evaluation gives selected teachers their own curriculum and reviewed feedback',async()=>{

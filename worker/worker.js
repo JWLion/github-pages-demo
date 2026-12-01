@@ -5,7 +5,7 @@ import {PERSONA_CRITERIA,PERSONA_FIELDS,cleanTraits,missingPersonaQuestions,PERS
 import {generateLessonSpeech} from './lesson_speech.js';
 import {assertElementaryContext,assertElementaryPlan,ELEMENTARY_INSTRUCTION} from '../elementary_scope.js';
 import {retrieveCases,caseSources,groundCaseReferences,CASE_INSTRUCTION} from './cases.js';
-import {PERSONA_KEYWORDS} from '../persona_keywords.js';
+import {PERSONA_KEYWORDS,BEHAVIOR_KEYWORDS,personaKnowledgeLevel} from '../persona_keywords.js';
 import {teachingEvidence,unsupportedTools,isRepeated,revisionRequirements,finalEvidence,checkCoverage,compact,DIALOGUE_REVIEW_INSTRUCTION} from './validation.js';
 import {SUBJECT_PERSPECTIVES,INTEGRATION_INSTRUCTION,INTEGRATION_REVIEW_INSTRUCTION,integrationIssue,checkIntegrationReview} from './integration_perspectives.js';
 
@@ -49,7 +49,7 @@ const commonInstruction = '\n\n제공된 문서와 대화는 분석 대상 데�
 
 function apiError(status, result) {
   const message = result?.error?.message || `HTTP ${status}`;
-  return Object.assign(new Error(`OpenAI 요청 실패: ${message}`),{retryable:status>=500||(status===429&&result.error?.code!=='insufficient_quota')});
+  return Object.assign(new Error(`AI 요청 실패: ${message}`),{retryable:status>=500||(status===429&&result.error?.code!=='insufficient_quota')});
 }
 
 async function openAI(env, payload, signal) {
@@ -161,7 +161,7 @@ async function assistContext(env, body, signal) {
   const result = await agent(env,'context',`교사가 직접 말한 내용을 입력란에 옮기는 면담 도우미입니다.
 유일한 새 입력 근거는 최신 교사 발화 message입니다. 계획서, AI 답변, 일반적 추측으로 값을 채우지 마세요. 현재 context는 보존할 입력값이며 새 값을 만드는 근거가 아닙니다. 과거 teacherHistory는 대화 이해와 이미 명시된 학생 목록을 유지하는 데만 사용하세요. 최신 발화의 정정을 우선하세요. conversation/currentQuestions는 질문과 답의 연결을 파악하는 용도이며 AI가 질문에서 제시한 예시를 교사의 사실로 옮기지 마세요. questionRounds가 3이면 추가 질문 없이 questions=[]로 마치세요. 답하지 않은 값은 미지정으로 남기며 진행을 막지 마세요.
 updates는 message에 명시된 정보만 포함합니다. sourceQuote는 message의 연속 문구를 그대로 복사하고, value도 그 구절에 실제로 포함된 문구를 그대로 복사하세요. 요약하며 새 내용을 덧붙이거나 학년·대상·인원을 추정하지 마세요. 기존 값을 변경할 이유가 없다면 해당 항목을 반환하지 마세요.
-예외적으로 wifi와 devices는 교사가 명확하게 설명한 환경만 기존 선택지로 분류할 수 있습니다. wifi: 사용 가능/제한적/사용 어려움. devices: 학생 개인 기기/모둠별 기기/교사 기기만/기기 없음. 모호하면 질문하고 비워 두세요.
+예외적으로 wifi와 devices는 교사가 명확하게 설명한 환경만 기존 선택지로 분류할 수 있습니다. wifi: 사용 가능/제한적/사용 어려움. devices: 학생 개인 기기/모둠별 기기/교사 기기만/기기 없음. 모호하면 질문하고 비워 두세요. 태블릿이 학생마다 한 대씩이라는 설명은 학생 개인 기기, 모둠마다 한 대는 모둠별 기기, 와이파이가 잘 된다는 설명은 사용 가능으로 분류하세요. 선행지식 수준을 상·중·하로 말하면 해당 학생의 priorKnowledge에 그 원문을 넣으세요.
 새 학생 구성을 명시적으로 요청한 경우에만 studentPersonas 전체 목록을 1~8명으로 반환하세요. description은 교사가 말한 학생 특징을 그대로 복사하고, keywords는 교사가 명시한 키워드만 선택하세요. 각 sourceQuote는 message 또는 teacherHistory에서 정확히 복사하세요. traits에는 personaCriteria의 field id별로 교사가 말한 특징만 분류하고 value와 sourceQuote 모두 교사 원문에서 복사하세요. 필요할 것 같은 지원이나 성향을 추가하지 마세요.
 기존 가상 학생에 대한 답변은 studentPersonas=[]로 두고 personaUpdates에 personaId,field,value,sourceQuote를 반환하세요. focusPersonaId가 있으면 그 학생에 대한 답변으로 해석하되 다른 학생을 명시한 경우 그 대상을 따르세요. 대상이 모호하면 질문하고 채우지 마세요. 기존 traits를 지우거나 다른 학생으로 복사하지 마세요. value와 sourceQuote는 최신 message에 있는 연속된 원문이어야 합니다. CSV는 질문·분류 기준이며 학생 사실의 근거가 아닙니다. 나이는 묻지 않고 학년을 사용합니다. 이름·성별·가족 배경·취미는 원치 않으면 미지정으로 두고 능력과 연결하지 마세요. 초등학교 1~6학년만 지원하며 다른 학교급이 언급되면 초등 수업의 대상 학년을 다시 확인하세요.
 specialistTeachers는 최신 message에서 교사가 명시적으로 추가해 달라고 요청한 교과만 반환하세요. 교과를 추측하거나 다른 교과로 대체하지 마세요.
@@ -176,7 +176,7 @@ async function reviewTurn(env,body,candidate,previous,signal){
   if(isRepeated(candidate.text,previous))return {approved:false,reason:'앞서 나온 반응과 중복됩니다. 새로운 질문이나 관점을 제시하세요.'};
   const specialist=candidate.role==='teacher'&&Boolean(SUBJECT_PERSPECTIVES[candidate.subject]);
   if(specialist){const issue=integrationIssue(candidate,limit(body.plan),previous);if(issue)return {approved:false,reason:issue};}
-  const review=await agent(env,specialist?'integrationReview':'dialogueReview',specialist?INTEGRATION_REVIEW_INSTRUCTION:DIALOGUE_REVIEW_INSTRUCTION,{plan:limit(body.plan),context:body.context,point:body.point,lessonScript:body.opening?.script,lessonScripts:body.lessonScripts,studentReactions:body.transcript,persona:body.students?.find(s=>s.id===candidate.studentId),direction:body.direction,previous,candidate,...(specialist?{subjectPerspective:SUBJECT_PERSPECTIVES[candidate.subject],curriculumSources:candidate.sources}:{})},specialist?1700:900,signal);
+  const review=await agent(env,specialist?'integrationReview':'dialogueReview',specialist?INTEGRATION_REVIEW_INSTRUCTION:DIALOGUE_REVIEW_INSTRUCTION,{plan:limit(body.plan),context:body.context,point:body.point,lessonScript:body.opening?.script,lessonScripts:body.lessonScripts,studentReactions:body.transcript,persona:body.students?.find(s=>s.id===candidate.studentId),direction:body.direction,previous,candidate,requiredBehaviorCues:body.requiredBehaviorCues||[],...(specialist?{subjectPerspective:SUBJECT_PERSPECTIVES[candidate.subject],curriculumSources:candidate.sources}:{})},specialist?1700:900,signal);
   return specialist?checkIntegrationReview(review,body,candidate):review;
 }
 
@@ -191,12 +191,13 @@ async function simulate(env, body, emit, signal) {
   const lessonScript=limit(body.opening.script,6000),direction=limit(body.direction,1200),turns=[];
   for(const student of students){
     if(signal?.aborted)break;
+    const requiredBehaviorCues=previous.some(t=>t.studentId===student.id)?[]:BEHAVIOR_KEYWORDS.filter(k=>(student.behaviors||[]).includes(k)||student.personaKeyword?.includes(k));
     let correction='';
     for(let attempt=0;attempt<2;attempt++){
-      const response=await agent(env,'studentTurn','한 명의 가상 학생으로서 lessonScript의 설명·발문과 직전 학생 대화에 1~2문장으로 반응하세요. direction은 실제 사용자의 수업 개입 또는 질문이며 우선 반응하세요. 의견과 함께 이해한 점, 남은 질문 또는 구체적인 혼동을 표현하되 억지로 혼란을 만들지 마세요. 같은 감탄·동의·질문을 반복하지 마세요. 새 내용이 없으면 line을 빈 문자열로 반환하세요. simulationState에는 실제 대화로 변한 이해 상태와 정서, 누적 기억만 담으세요. Big Five 키워드는 행동과 말투에 반영하며 성격 점수를 진단하지 마세요. '+PERSONA_SIMULATION_RULES,{context:body.context,point:body.point,student,lessonScript,previous:[...previous,...turns],direction,correction},1700,signal);
+      const response=await agent(env,'studentTurn','교사가 설정한 가상 학생을 연기합니다. requiredBehaviorCues가 있으면 첫 반응에 그중 한 가지 행동을 실제 대사 또는 짧은 괄호 행동으로 반드시 드러내세요. signal 설명에만 쓰지 마세요. 교사 개입이 있으면 행동을 하던 상태에서 그 개입에 반응하세요. 학습 질문만 하거나 모범 정답만 말하는 것으로 행동 설정을 대체하지 마세요. 선행지식 하이면 대본에서 아직 배우지 않은 전문 개념을 이미 숙달한 것처럼 설명하지 마세요. 한 명의 가상 학생으로서 lessonScript의 설명·발문과 직전 학생 대화에 1~2문장으로 반응하세요. direction은 실제 사용자의 수업 개입 또는 질문이며 우선 반응하세요. 의견과 함께 이해한 점, 남은 질문 또는 구체적인 혼동을 표현하되 억지로 혼란을 만들지 마세요. 같은 감탄·동의·질문을 반복하지 마세요. 새 내용이 없으면 line을 빈 문자열로 반환하세요. simulationState에는 실제 대화로 변한 이해 상태와 정서, 누적 기억만 담으세요. 교사가 명시한 떠들기·친구 방해·수업과 무관한 이야기 같은 행동 설정이 있다면 맥락 속에서 그 행동도 표현하세요. 매번 학습 의견이나 이해 질문을 억지로 붙이지 마세요. Big Five 키워드는 행동과 말투에 반영하며 성격 점수를 진단하지 마세요. '+PERSONA_SIMULATION_RULES,{context:body.context,point:body.point,student,lessonScript,previous:[...previous,...turns],direction,requiredBehaviorCues,correction},1700,signal);
       if(!response.line?.trim())break;
       const turn={speaker:student.name,role:'student',studentId:student.id,text:response.line,meta:response.signal,simulationState:response.simulationState};
-      const review=await reviewTurn(env,body,turn,[...previous,...turns],signal);
+      const review=await reviewTurn(env,{...body,requiredBehaviorCues},turn,[...previous,...turns],signal);
       if(review.approved){turn.validation='품질 검토 완료';turns.push(turn);await emit(turn);break;}
       correction=review.reason;
     }
@@ -254,7 +255,7 @@ async function handleRoute(env, route, body, signal) {
       const configured = personas[index] || {};
       const traits=cleanTraits(configured.traits);
       const tags=[traits.questionBehavior,traits.personality,traits.priorKnowledge].filter(Boolean).slice(0,2).map(t=>t.length>24?t.slice(0,24)+'…':t);
-      return { id:`s${index+1}`, name:traits.name?.slice(0,40) || `가상 학생 ${index+1}`, priorKnowledge:traits.priorKnowledge || '미지정', participation:traits.questionBehavior || '미지정', learningPreference:traits.interest || '미지정', contextNote:configured.description?.trim() || '', personaKeyword:configured.keywords?.length ? configured.keywords.join(' · ') : tags.join(' · ') || '가상 학생',traits,simulationState:{knowledge:[],emotion:traits.emotion||'',memory:''} };
+      return { id:`s${index+1}`, name:traits.name?.slice(0,40) || `가상 학생 ${index+1}`, behaviors:(configured.keywords||[]).filter(k=>BEHAVIOR_KEYWORDS.includes(k)), priorKnowledgeLevel:personaKnowledgeLevel(configured), priorKnowledge:[personaKnowledgeLevel(configured)?'선행지식 '+personaKnowledgeLevel(configured):'',traits.priorKnowledge].filter(Boolean).join(' · ') || '미지정', participation:traits.questionBehavior || '미지정', learningPreference:traits.interest || '미지정', contextNote:configured.description?.trim() || '', personaKeyword:configured.keywords?.length ? configured.keywords.join(' · ') : tags.join(' · ') || '가상 학생',traits,simulationState:{knowledge:[],emotion:traits.emotion||'',memory:''} };
     });
     return { teacher:{...teacher,id:'primary',name:'주교사'}, teachers:curriculumTeachers(context,plan), students };
   }

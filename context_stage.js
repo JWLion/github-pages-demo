@@ -2,16 +2,19 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&am
 
 import {renderContextAssistant,CONTEXT_FIELDS} from './context_assistant.js';
 import {ELEMENTARY_GRADES} from './elementary_scope.js';
-import {BIG_FIVE_KEYWORDS,PERSONALITY_KEYWORDS} from './persona_keywords.js';
+import {BIG_FIVE_KEYWORDS,BEHAVIOR_KEYWORDS,VISIBLE_PERSONA_KEYWORDS,PRIOR_KNOWLEDGE_LEVELS,personaKnowledgeLevel} from './persona_keywords.js';
+import {CONTEXT_OPTIONS} from './context_options.js';
 
 export function readContextForm(form,current={}) {
-  const data = {...current,...Object.fromEntries(new FormData(form))};
-  data.studentPersonas = [...form.querySelectorAll('[data-persona-card]')].map(card => ({
-    ...(current.studentPersonas||[]).find(p=>p.id===card.dataset.personaId),
-    id:card.dataset.personaId,
-    keywords:[...card.querySelectorAll('[data-persona-keyword]:checked')].map(input => input.value),
-    description:card.querySelector('[data-persona-description]')?.value.trim() || ''
-  }));
+  const data = {...current,...Object.fromEntries([...new FormData(form)].filter(([key])=>!key.startsWith('knowledge-')))};
+  data.studentPersonas = [...form.querySelectorAll('[data-persona-card]')].map(card => {
+    const old=(current.studentPersonas||[]).find(p=>p.id===card.dataset.personaId)||{};
+    const level=card.querySelector('[data-persona-level]:checked')?.value||'';
+    return {...old,id:card.dataset.personaId,
+      keywords:[...new Set([...(old.keywords||[]).filter(k=>!VISIBLE_PERSONA_KEYWORDS.includes(k)),...[...card.querySelectorAll('[data-persona-keyword]:checked')].map(input=>input.value)])],
+      priorKnowledgeLevel:PRIOR_KNOWLEDGE_LEVELS.includes(level)?level:'',
+      description:card.querySelector('[data-persona-description]')?.value.trim()||''};
+  });
   return data;
 }
 
@@ -37,8 +40,8 @@ export function renderContextStage(context, keywordOptions, assistant,planBasics
       </div>
       <div class="form-section"><h3><span class="section-number">02</span> 수업 환경</h3>
         <div class="field-grid">
-          <div class="field"><label for="wifi">인터넷 환경</label><select id="wifi" name="wifi"><option value="">선택해 주세요</option>${['사용 가능','제한적','사용 어려움'].map(value => option(value, c.wifi)).join('')}</select></div>
-          <div class="field"><label for="devices">기기 사용</label><select id="devices" name="devices"><option value="">선택해 주세요</option>${['학생 개인 기기','모둠별 기기','교사 기기만','기기 없음'].map(value => option(value, c.devices)).join('')}</select></div>
+          <div class="field"><label for="wifi">인터넷 환경</label><select id="wifi" name="wifi"><option value="">선택해 주세요</option>${CONTEXT_OPTIONS.wifi.map(value => option(value, c.wifi)).join('')}</select></div>
+          <div class="field"><label for="devices">기기 사용</label><select id="devices" name="devices"><option value="">선택해 주세요</option>${CONTEXT_OPTIONS.devices.map(value => option(value, c.devices)).join('')}</select></div>
         </div>
         <div class="field"><label for="resources">활용 가능한 자원</label><input id="resources" name="resources" placeholder="예: 빔 프로젝터, 활동지" value="${esc(c.resources || '')}"></div>
       </div>
@@ -52,8 +55,9 @@ export function renderContextStage(context, keywordOptions, assistant,planBasics
         <div class="field"><label for="studentContext">학급 전체의 사전지식과 참여 특성</label><textarea id="studentContext" name="studentContext" placeholder="예: 데이터 분석 경험은 적지만 사회 문제에 대한 관심은 높습니다.">${esc(c.studentContext || '')}</textarea><div class="field-help">실제 학생의 이름이나 민감한 개인정보는 입력하지 않아도 됩니다.</div></div>
         <div class="persona-editor-list">${personas.map((persona, index) => `<section class="persona-editor" data-persona-card data-persona-id="${esc(persona.id)}">
           <div class="persona-editor-head"><strong>가상 학생 ${index + 1}</strong><button type="button" class="text-button" data-action="remove-persona" data-id="${esc(persona.id)}" ${personas.length === 1 ? 'disabled' : ''}>삭제</button></div>
-          ${[['학습·참여 키워드',keywordOptions.filter(k=>!BIG_FIVE_KEYWORDS.includes(k)&&!PERSONALITY_KEYWORDS.includes(k))],['Big Five 성격 키워드',BIG_FIVE_KEYWORDS],['성격·관계 키워드',PERSONALITY_KEYWORDS]].map(([label,options])=>`<div class="field"><label>${label} · 여러 개 선택 가능</label><div class="persona-keywords">${options.map(keyword => `<label class="keyword-choice"><input type="checkbox" data-persona-keyword value="${esc(keyword)}" ${(persona.keywords || []).includes(keyword) ? 'checked' : ''}><span>${esc(keyword)}</span></label>`).join('')}</div></div>`).join('')}<p class="field-help">가상 반응을 탐색하기 위한 설정이며 성격 검사나 실제 학생 진단이 아닙니다.</p>
-          <div class="field"><label for="persona-${index}">추가로 알려줄 특징 · 선택</label><textarea id="persona-${index}" data-persona-description placeholder="예: 관찰한 현상은 설명하지만 물의 상태가 바뀌는 까닭은 아직 낯설어합니다.">${esc(persona.description || '')}</textarea></div>
+          <div class="field"><label>학생의 선행 지식상태</label><div class="persona-keywords">${PRIOR_KNOWLEDGE_LEVELS.map(level=>`<label class="keyword-choice"><input type="radio" name="knowledge-${esc(persona.id)}" data-persona-level value="${level}" ${personaKnowledgeLevel(persona)===level?'checked':''}><span>${level}</span></label>`).join('')}</div><small class="field-help">이 수업 주제에 대한 선행지식입니다. 모르면 선택하지 않아도 됩니다.</small></div>
+          ${[['Big Five 성격 키워드',BIG_FIVE_KEYWORDS],['수업 중 행동',BEHAVIOR_KEYWORDS]].map(([label,options])=>`<div class="field"><label>${label} · 선택</label><div class="persona-keywords">${options.map(keyword => `<label class="keyword-choice"><input type="checkbox" data-persona-keyword value="${esc(keyword)}" ${(persona.keywords || []).includes(keyword) ? 'checked' : ''}><span>${esc(keyword)}</span></label>`).join('')}</div></div>`).join('')}<p class="field-help">성격과 행동은 별도로 선택합니다. 가상 반응을 탐색하는 설정이며 실제 학생 진단이 아닙니다.</p>
+          <div class="field"><label for="persona-${index}">추가로 알려줄 특징 · 선택</label><textarea id="persona-${index}" data-persona-description placeholder="수업시간에 일어나서 뒤에 있는 실험도구를 만집니다.">${esc(persona.description || '')}</textarea></div>
           <button type="button" class="text-button" data-action="show-persona-profile" data-id="${esc(persona.id)}">프로필 보기</button><p class="field-help">대화로 알려주신 세부 특성도 유지됩니다. 필요한 경우에만 프로필을 열어 확인하세요.</p>
         </section>`).join('')}</div>
         <button type="button" class="secondary add-persona" data-action="add-persona" ${personas.length >= 8 ? 'disabled' : ''}>+ 학생 페르소나 추가</button>

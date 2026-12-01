@@ -2,6 +2,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 export const CONTEXT_FIELDS = {grade:'학년 / 대상',subject:'과목 / 단원',duration:'수업 시간',classSize:'학생 수',wifi:'인터넷 환경',devices:'기기 사용',resources:'활용 가능한 자원',teachingStyle:'평소 수업 방식과 말투',teacherPriorities:'수업에서 지키고 싶은 원칙',studentContext:'학급 전체 특성'};
 export const SUBJECTS = ['국어','도덕','사회','수학','과학','실과','영어','정보'];
 import {cleanTraits} from './persona_profile.js';
+import {knowledgeLevelFromText,spokenPersonaKeywords} from './persona_keywords.js';
 
 export function mergeContextPatch(current, result) {
   const next = {...current};
@@ -12,9 +13,15 @@ export function mergeContextPatch(current, result) {
       const old=next.studentPersonas[i]||{};
       const descriptions=[old.description,p.description].filter(Boolean);
       next.studentPersonas[i]={...old,id:old.id||crypto.randomUUID(),keywords:[...new Set([...(old.keywords||[]),...(p.keywords||[])])],description:[...new Set(descriptions)].join('\n'),traits:{...cleanTraits(old.traits),...cleanTraits(p.traits)}};
+      const level=knowledgeLevelFromText(p.traits?.priorKnowledge);if(level)next.studentPersonas[i].priorKnowledgeLevel=level;
     });
   }
-  if(result.personaUpdates?.length) next.studentPersonas=(next.studentPersonas||[]).map(p=>({...p,traits:{...cleanTraits(p.traits),...cleanTraits(Object.fromEntries(result.personaUpdates.filter(u=>u.personaId===p.id).map(u=>[u.field,u.value])))}}));
+  if(result.personaUpdates?.length) next.studentPersonas=(next.studentPersonas||[]).map(p=>{
+    const changes=result.personaUpdates.filter(u=>u.personaId===p.id),traits={...cleanTraits(p.traits),...cleanTraits(Object.fromEntries(changes.map(u=>[u.field,u.value])))};
+    const level=knowledgeLevelFromText(changes.findLast(u=>u.field==='priorKnowledge')?.value);
+    const keywords=[...new Set([...(p.keywords||[]),...changes.flatMap(u=>spokenPersonaKeywords(u.value))])];
+    return {...p,traits,keywords,...(level?{priorKnowledgeLevel:level}:{})};
+  });
   if (result.specialistTeachers?.length) next.specialistTeachers = [...new Set([...(current.specialistTeachers || []),...result.specialistTeachers.filter(s=>SUBJECTS.includes(s))])];
   return next;
 }
@@ -30,5 +37,5 @@ export function renderContextAssistant(a) {
     <div class="context-audio"><label class="file-label" for="context-audio">녹음 파일 업로드</label><input id="context-audio" type="file" accept=".mp3,.m4a,.mp4,.wav,.webm,.ogg,.flac,.mpeg,.mpga" ${a.busy||a.recording?'disabled':''}><small>MP3, M4A, WAV 등 · 최대 8MB. 음성을 전사한 뒤 입력란을 채웁니다.</small></div>
     ${a.transcript?`<details><summary>최근 음성 전사 원문</summary><p class="context-transcript">${esc(a.transcript)}</p></details>`:''}
     ${a.changes.length?`<details class="context-changes"><summary>최근 자동 입력 근거 ${a.changes.length}개</summary>${a.changes.map(c=>`<p><b>${esc(CONTEXT_FIELDS[c.field]||c.field)}</b>: ${esc(c.value)}<br><small>근거: ${esc(c.sourceQuote)}</small></p>`).join('')}</details>`:''}
-    <p class="field-help">대화와 녹음은 OpenAI 분석에 사용됩니다. 앱은 대화·음성 파일을 저장하지 않습니다. 자동 입력한 내용은 아래에서 직접 수정하세요.</p></section>`;
+    <p class="field-help">대화와 녹음은 AI 분석에 사용됩니다. 앱은 대화·음성 파일을 저장하지 않습니다. 자동 입력한 내용은 아래에서 직접 수정하세요.</p></section>`;
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import worker from './worker.js';
 import {SUBJECTS} from './curriculum.js';
 import {SUBJECT_PERSPECTIVES,checkIntegrationReview} from './integration_perspectives.js';
-import {renderIntegrationStage} from '../integration_stage.js';
+import {renderIntegrationPanel} from '../integration_stage.js';
 const env={OPENAI_API_KEY:'test',DEMO_ACCESS_CODE:'abcdefghijklmnop',ALLOWED_ORIGINS:'https://demo.github.io'};
 const plan='학교급: 초등학교\n학년: 5학년\n교과: 과학\n전개: 물을 아낄 수 있는 방법을 토론하고 이유를 설명한다.\n정리: 실천할 방법을 말한다.';
 const quote='물을 아낄 수 있는 방법을 토론하고 이유를 설명한다.';
@@ -69,5 +69,5 @@ test('no useful contribution may be skipped even on the first round; persistent 
 test('new teaching perspective is shown safely while older feedback without cognitive fields remains readable',()=>{
   const turn={subject:'국어',text:'의견',planQuote:quote,cognition:{...draft().cognition,question:'<img src=x onerror=alert(1)>'}};
   const state={integration:{subjects:['국어'],turns:[turn,{subject:'국어',text:'이전 의견'}],status:'',draft:'',busy:false}};
-  const html=renderIntegrationStage(state,t=>`<p>${t.text}</p>`);assert.match(html,/기존 수업과의 차이/);assert.match(html,/학생의 사고 과정/);assert.match(html,/&lt;img/);assert.doesNotMatch(html,/<img/);assert.match(html,/이전 의견/);
+  const html=renderIntegrationPanel(state,t=>`<p>${t.text}</p>`);assert.match(html,/기존 수업과의 차이/);assert.match(html,/학생의 사고 과정/);assert.match(html,/&lt;img/);assert.doesNotMatch(html,/<img/);assert.match(html,/이전 의견/);
 });

@@ -15,6 +15,7 @@ const assets = new Map([
   ['/context_assistant.js', 'text/javascript; charset=utf-8'],
   ['/context_controller.js', 'text/javascript; charset=utf-8'],
   ['/context_stage.js', 'text/javascript; charset=utf-8'],
+  ['/context_options.js', 'text/javascript; charset=utf-8'],
   ['/plan_context.js', 'text/javascript; charset=utf-8'],
   ['/pdf_export.js', 'text/javascript; charset=utf-8'],
   ['/vendor/pdf/pdfmake.min.js', 'text/javascript; charset=utf-8'],
