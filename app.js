@@ -23,6 +23,7 @@ const icons = {
 import {PERSONA_KEYWORDS as personaKeywords} from './persona_keywords.js';
 import {buildLessonScenes} from './lesson_scenes.js';
 import {emptyChecklist,renderChecklistPanel} from './checklist_stage.js';
+import {formattedQuoteRange} from './plan_highlight.js';
 
 const state = {
   stage: 1, file: null, filename: '', plan: '', formattedBefore: null, originalPdfUrl:'', planMode: 'formatted', view: 'before',
@@ -208,9 +209,9 @@ function highlightRange(text, quote) {
   return [source.map[index], source.map[Math.min(index + matchedLength - 1, source.map.length - 1)] + 1];
 }
 
-function highlighted(value, quote) {
+function highlighted(value, quote, formatted = false) {
   const text = String(value || '');
-  const range = highlightRange(text, quote);
+  const range = formatted ? formattedQuoteRange(text, quote) : highlightRange(text, quote);
   return range ? `${esc(text.slice(0, range[0]))}<mark>${esc(text.slice(range[0], range[1]))}</mark>${esc(text.slice(range[1]))}` : esc(text);
 }
 
@@ -262,7 +263,7 @@ function renderPlanText() {
   paper.classList.add('template-view');
   node.classList.remove('raw-content');
   const display = layout?.identity ? layout : fallbackLessonTemplate(showingAfter ? (state.final?.corePlan || content) : content, showingAfter ? title : '');
-  node.innerHTML = renderLessonTemplate(display, value => highlighted(value, quote), showingAfter ? {
+  node.innerHTML = renderLessonTemplate(display, value => highlighted(value, quote, state.stage===4), showingAfter ? {
     sessionExamples:state.final?.sessionExamples || [],
     studentOpinions:state.final?.studentOpinions || []
   } : null);
@@ -782,9 +783,7 @@ render();
   const quote=event.target.closest('[data-checklist-quote]');if(quote){
     const scrollTop=document.querySelector('.stage-scroll')?.scrollTop||0;
     state.checklist.quote=quote.dataset.checklistQuote;
-    // Original labels may span multiple cells in the formatted view. The raw
-    // view always contains the exact server-grounded quote, including its label.
-    state.planMode='raw';render();
+    state.planMode='formatted';render();
     const panel=document.querySelector('.stage-scroll');if(panel)panel.scrollTop=scrollTop;
   }
  });

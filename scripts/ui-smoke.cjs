@@ -112,7 +112,7 @@ const fs=require('node:fs');
     await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await page.screenshot({path:path.join(out,'simulation-mobile.png'),fullPage:true});await page.setViewportSize({width:1500,height:1050});
     await page.locator('[data-action="to-feedback"]').click();assert.ok((await page.locator('.stage-overline').textContent()).includes('STEP 04'));await page.locator('#feedback').fill('검토를 기다리며 작성한 내 피드백입니다.');
     await page.locator('.checklist-findings li').first().waitFor();assert.deepEqual(Object.keys(checklistBodies[0]),['plan']);assert.equal(await page.locator('.teacher-consultation').count(),0);
-    await page.locator('.checklist-source').first().click();assert.equal(await page.locator('#feedback').inputValue(),'검토를 기다리며 작성한 내 피드백입니다.');
+    await page.locator('.checklist-source').first().click();assert.equal(await page.locator('[data-action="mode-formatted"]').getAttribute('class'),'active');assert.ok(await page.locator('#plan-content .lesson-template mark').count()>0);assert.equal(await page.locator('#feedback').inputValue(),'검토를 기다리며 작성한 내 피드백입니다.');
     await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await page.screenshot({path:path.join(out,'checklist-mobile.png'),fullPage:true});await page.setViewportSize({width:1500,height:1050});
     await page.locator('#feedback').fill('학생들이 관찰한 기록을 서로 비교하고 질문하도록 도와주고 싶어요.');
     await page.locator('[data-action="make-proposals"]').click();
