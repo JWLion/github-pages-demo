@@ -9,5 +9,5 @@ test('PDF contains structured final plan, examples, student opinions and referen
 test('PDF fallback preserves text and missing layout content; filenames are safe',()=>{
   const source='수업명: 물방울\n꼭 반영할 내용은 자료를 보지 않고 먼저 예측하는 것이다.';
   assert.match(JSON.stringify(buildFinalPdf({revisedPlan:source})),/먼저 예측/);assert.deepEqual(remainingPlanLines('누락된 문장입니다.',{identity:{subject:'과학'}}),['누락된 문장입니다.']);
-  assert.equal(finalPdfFilename('수업 계획서.docx'),'수업 계획서_수정본.pdf');assert.equal(finalPdfFilename(''), '수업계획서_수정본.pdf');assert.doesNotMatch(finalPdfFilename('../교안?.pdf'),/[\\/?:]/);assert.throws(()=>buildFinalPdf({}),/최종 수정본/);
+  assert.equal(finalPdfFilename('수업 계획서.docx'),'수업 계획서_수정본.pdf');assert.equal(finalPdfFilename(''), 'AI 융합수업 지도안_수정본.pdf');assert.doesNotMatch(finalPdfFilename('../교안?.pdf'),/[\\/?:]/);assert.throws(()=>buildFinalPdf({}),/최종 수정본/);
 });

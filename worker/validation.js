@@ -5,7 +5,7 @@ export function teachingEvidence(plan,context={},point={}){
   const quote=point.quote&&compact(plan).includes(compact(point.quote))?point.quote:plan.slice(0,1800);
   const source=[plan,context.resources||'',context.devices||'',context.wifi||''].join('\n');
   const allowedTools=[...new Set(source.match(toolPattern)||[])].filter(t=>context.devices!=='기기 없음'||!digital.test(t));
-  return {sceneQuote:quote,allowedTools,devices:context.devices||'미지정',wifi:context.wifi||'미지정',resources:context.resources||'미지정',rule:'미지정 자원은 확보된 것으로 가정하지 않는다. 계획서에 있는 도구도 교사가 사용 불가라고 했다면 사용하지 않는다.'};
+  return {sceneQuote:quote,allowedTools,devices:context.devices||'미지정',wifi:context.wifi||'미지정',resources:context.resources||'미지정',rule:'미지정 자원은 확보된 것으로 가정하지 않는다. AI 융합수업 지도안에 있는 도구도 교사가 사용 불가라고 했다면 사용하지 않는다.'};
 }
 export function unsupportedTools(script,evidence){return [...new Set(String(script).match(toolPattern)||[])].filter(t=>!evidence.allowedTools.some(a=>compact(a).toLowerCase()===compact(t).toLowerCase()));}
 export function isRepeated(text,history=[]){

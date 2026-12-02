@@ -30,7 +30,7 @@ export function renderContextStage(context, keywordOptions, assistant,planBasics
     ${renderContextAssistant(assistant)}
     <form id="context-form"><fieldset class="context-fields" ${assistant.busy || assistant.recording ? 'disabled' : ''}>
       <div class="form-section"><h3><span class="section-number">01</span> 기본 정보</h3>
-        <p class="field-help">원본 계획서에 명시된 정보만 미리 채웠습니다. 비어 있는 항목은 직접 입력하거나 대화로 알려주세요.</p>
+        <p class="field-help">원본 AI 융합수업 지도안에 명시된 정보만 미리 채웠습니다. 비어 있는 항목은 직접 입력하거나 대화로 알려주세요.</p>
         ${planBasics.evidence.length?`<details class="plan-basic-evidence"><summary>원본에서 확인한 기본정보 · ${planBasics.evidence.length}개</summary>${planBasics.evidence.map(e=>`<p><b>${esc(CONTEXT_FIELDS[e.field])}</b>: ${esc(e.value)}${c[e.field]!==e.value?' <span>· 현재 입력값은 수정됨</span>':''}<br><small>${esc(e.sourceQuote)}</small></p>`).join('')}</details>`:''}
         <div class="field-grid">
           <div class="field"><label for="grade">초등 학년 / 대상</label><input id="grade" name="grade" list="elementary-grades" placeholder="예: 초등학교 5학년" value="${esc(c.grade || '')}"><datalist id="elementary-grades">${ELEMENTARY_GRADES.map(v=>`<option value="${v}"></option>`).join('')}</datalist><small class="field-help">초등학교 1~6학년 수업을 지원합니다.</small></div>
@@ -66,5 +66,5 @@ export function renderContextStage(context, keywordOptions, assistant,planBasics
       </div>
     </fieldset></form>
     ${assistant.used ? `<label class="context-review"><input id="context-reviewed" type="checkbox" ${assistant.reviewed?'checked':''} ${assistant.busy||assistant.recording?'disabled':''}><span>자동 입력한 기본 정보·환경·교사·학생 설정을 검토했습니다.</span></label>` : ''}
-  </div><div class="panel-footer"><span class="footer-hint">입력 내용은 다음 단계의 시뮬레이션 조건이 됩니다.</span><button type="submit" form="context-form" class="primary" ${assistant.busy || assistant.recording || (assistant.used && !assistant.reviewed) ? 'disabled' : ''}>주의 지점 탐색하기 →</button></div>`;
+  </div><div class="panel-footer"><span class="footer-hint">입력 내용은 다음 단계의 시뮬레이션 조건이 됩니다.</span><button type="submit" form="context-form" class="primary" ${assistant.busy || assistant.recording || (assistant.used && !assistant.reviewed) ? 'disabled' : ''}>시뮬레이션 시작하기 →</button></div>`;
 }

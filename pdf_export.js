@@ -26,7 +26,7 @@ export function buildFinalPdf(final){
   if(!text(final?.revisedPlan)&&!text(final?.corePlan))throw Error('최종 수정본을 먼저 만들어 주세요.');
   const source=final.corePlan||final.revisedPlan;
   const layout=final.formatted?.identity?final.formatted:fallbackLessonTemplate(source,final.title||'');
-  const i=layout.identity||{},title=text(final.title||i.lessonTitle||layout.title)||'수업계획서';
+  const i=layout.identity||{},title=text(final.title||i.lessonTitle||layout.title)||'AI 융합수업 지도안';
   const content=[{text:'수업연구실 · 최종 수정본',color:'#597C6A',fontSize:10,margin:[0,0,0,8]},
     {text:title,bold:true,fontSize:20,color:'#193D30',margin:[0,0,0,18]},
     table(['*'],[[cell('AIEDAP AI 융합수업 지도안',true)]])];
@@ -52,7 +52,7 @@ export function buildFinalPdf(final){
   }}
   // Grounded layout can be incomplete. Keep any source text not represented in its cells.
   const remaining=remainingPlanLines(source,layout);
-  if(remaining.length)content.push(section('계획서 추가 내용'),...remaining.map(line=>({text:line.replace(/^#{1,6}\s+/,''),margin:[0,0,0,7]})));
+  if(remaining.length)content.push(section('AI 융합수업 지도안 추가 내용'),...remaining.map(line=>({text:line.replace(/^#{1,6}\s+/,''),margin:[0,0,0,7]})));
   if(final.sessionExamples?.length)content.push(section('차시별 소개 사례'),table([60,'*','*'],[
     ['차시','구체적인 사례','수업에서 활용'].map(t=>cell(t,true)),...final.sessionExamples.map(e=>[e.session,e.example,e.teachingUse].map(v=>cell(v)))],1));
   if(final.studentOpinions?.length){content.push(section('학생들의 예상 의견'));for(const student of final.studentOpinions){
@@ -66,7 +66,7 @@ export function buildFinalPdf(final){
     if(r.application)content.push({text:'적용 내용: '+r.application,margin:[0,0,0,10]});
   }}
   return {pageSize:'A4',pageMargins:[36,36,36,40],defaultStyle:{font:'NanumGothic',fontSize:9.5,lineHeight:1.3,color:'#203747'},
-    info:{title,subject:'교사 피드백을 반영한 최종 수업계획서',creator:'수업연구실'},content,
+    info:{title,subject:'교사 피드백을 반영한 최종 AI 융합수업 지도안',creator:'수업연구실'},content,
     footer:(page,total)=>({text:`${page} / ${total}`,alignment:'center',fontSize:8,color:'#738073',margin:[0,13,0,0]}),
     pageBreakBefore:(node,following)=>node.headlineLevel===1&&!following.length};
 }
@@ -98,7 +98,7 @@ export async function createFinalPdfBlob(final){
     stream.on('data',chunk=>chunks.push(chunk));stream.once('error',reject);stream.once('end',()=>resolve(new Blob(chunks,{type:'application/pdf'})));stream.end();
   }catch(error){reject(error);}});
 }
-export function finalPdfFilename(filename){return (text(filename).replace(/\.[^.]+$/,'').replace(/[<>:"/\\|?*\u0000-\u001F]/g,'_').slice(0,120)||'수업계획서')+'_수정본.pdf';}
+export function finalPdfFilename(filename){return (text(filename).replace(/\.[^.]+$/,'').replace(/[<>:"/\\|?*\u0000-\u001F]/g,'_').slice(0,120)||'AI 융합수업 지도안')+'_수정본.pdf';}
 export async function downloadFinalPdf(final,filename){
   const blob=await createFinalPdfBlob(final),url=URL.createObjectURL(blob),link=document.createElement('a');
   link.href=url;link.download=finalPdfFilename(filename);document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);

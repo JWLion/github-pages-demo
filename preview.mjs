@@ -30,7 +30,7 @@ const assets = new Map([
   ['/persona_keywords.js', 'text/javascript; charset=utf-8'],
   ['/persona_identity.js', 'text/javascript; charset=utf-8'],
   ['/lesson_scenes.js', 'text/javascript; charset=utf-8'],
-  ['/integration_stage.js', 'text/javascript; charset=utf-8'],
+  ['/checklist_stage.js', 'text/javascript; charset=utf-8'],
   ['/proposal_stage.js', 'text/javascript; charset=utf-8']
 ]);
 for (const name of await readdir(path.join(root,'Rag')).catch(()=>[])) {

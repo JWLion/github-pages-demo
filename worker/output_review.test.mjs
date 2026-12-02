@@ -13,7 +13,7 @@ const call=(route,body)=>worker.fetch(new Request('https://test/api/'+route,{met
 test('every AI agent has either an independent output gate or a domain review path',()=>{
   const source=readFileSync(new URL('./worker.js',import.meta.url),'utf8');
   for(const match of source.matchAll(/await agent\(env,\s*'([^']+)'/g))assert.ok(OUTPUT_POLICIES[match[1]]||REVIEW_AGENTS.has(match[1])||DOMAIN_REVIEWED_AGENTS.has(match[1]),match[1]);
-  const proposal=readFileSync(new URL('../proposal_stage.js',import.meta.url),'utf8');assert.match(proposal,/교사 피드백 · 5단계에서 확인한 내용/);assert.doesNotMatch(proposal,/교사 피드백 · 6단계/);
+  const proposal=readFileSync(new URL('../proposal_stage.js',import.meta.url),'utf8');assert.match(proposal,/교사 피드백 · 4단계에서 확인한 내용/);assert.doesNotMatch(proposal,/교사 피드백 · [56]단계/);
 });
 test('every common output policy repairs rejected drafts and releases only an approved revision',async()=>{
   for(const operation of Object.keys(OUTPUT_POLICIES)){
