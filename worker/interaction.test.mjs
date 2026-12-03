@@ -2,7 +2,7 @@ import {approvedOutputReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './worker.js';
-import {newPersona,ensurePersonaNames,personaName,toggleBehaviorText} from '../persona_identity.js';
+import {newPersona,ensurePersonaNames,personaName,toggleBehaviorText,ensureChallengingPersona,hasChallengingPersona} from '../persona_identity.js';
 import {mergeContextPatch} from '../context_assistant.js';
 import {groundContextResult} from './context_grounding.js';
 
@@ -30,6 +30,36 @@ test('behavior shortcuts append once and remove only their own unchanged line',(
   assert.equal(toggleBehaviorText(added,'수업시간에 떠듦',true),added);
   assert.equal(toggleBehaviorText(added,'수업시간에 떠듦',false),note);
   assert.equal(toggleBehaviorText('수업시간에 떠듦: 옆 친구에게 말을 겁니다.','수업시간에 떠듦',false),'수업시간에 떠듦: 옆 친구에게 말을 겁니다.');
+});
+
+test('virtual class includes a challenging persona without changing names, count or teacher-supplied details',()=>{
+  const personas=[{id:'a',name:'김하린',keywords:['조용히 생각함'],description:'직접 적은 특징',traits:{emotion:'긴장함'}},{id:'b',name:'이지우',keywords:[],description:'모둠 활동을 좋아함'}];
+  const original=structuredClone(personas);
+  const result=ensureChallengingPersona(personas);
+  assert.ok(hasChallengingPersona(result));assert.equal(result.length,2);
+  assert.deepEqual(result.map(p=>p.name),personas.map(p=>p.name));assert.deepEqual(result[0],personas[0]);
+  assert.equal(result[1].description,'모둠 활동을 좋아함\n수업시간에 떠듦');
+  assert.deepEqual(personas,original);assert.deepEqual(ensureChallengingPersona(result),result);
+});
+
+test('an existing disruptive behavior is respected; deleting its persona restores the class minimum',()=>{
+  const personas=[{id:'a',keywords:[],description:'기존 특징'},{id:'b',keywords:['옆 친구의 수업 참여를 방해함'],description:'모둠 친구에게 말을 검'}];
+  assert.deepEqual(ensureChallengingPersona(personas),personas);
+  const remaining=ensureChallengingPersona(personas.slice(0,1));
+  assert.ok(hasChallengingPersona(remaining));assert.equal(remaining[0].id,'a');
+  assert.ok(hasChallengingPersona(ensureChallengingPersona([])));
+});
+
+test('setup enforces at least one challenging student even for an older client without behavior settings',async()=>{
+  await mockModel(schema=>{assert.equal(schema,'teacher');return {styleSummary:'관찰 중심',flow:[],sampleLine:''};},async()=>{
+    for(const studentPersonas of [[],[{name:'김하린',keywords:[]}],[{name:'이지우',keywords:['수업과 관련 없는 이야기를 자주 함']}]] ){
+      const res=await call('setup',{plan,context:{studentPersonas}});assert.equal(res.status,200);
+      const {students}=await res.json();assert.equal(students.length,studentPersonas.length||3);
+      assert.ok(students.some(s=>s.behaviors.length>0));
+      if(studentPersonas.length){assert.equal(students[0].name,studentPersonas[0].name);}
+      if(studentPersonas[0]?.keywords.length)assert.deepEqual(students[0].behaviors,studentPersonas[0].keywords);
+    }
+  });
 });
 test('one named student cannot become the whole class context',()=>{
   const message='이지우는 선행지식이 하입니다. 수업시간에 떠듭니다.';

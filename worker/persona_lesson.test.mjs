@@ -49,7 +49,7 @@ test('explicit focused interview retains only supported student fields',async()=
 
 test('agent setup preserves supplied traits and leaves unspecified student facts unspecified',async()=>{
   const old=globalThis.fetch;globalThis.fetch=async(_,options)=>approvedOutputReview(options)||output({styleSummary:'관찰 중심',flow:[],sampleLine:''});
-  try{const r=await (await call('setup',{plan,context:{studentPersonas:[{traits:{misconceptions:'축을 혼동함',emotion:'긴장함'},description:'발표에 신중함'}]}})).json();assert.equal(r.students[0].priorKnowledge,'미지정');assert.equal(r.students[0].name,'가상 학생 1');assert.equal(r.students[0].traits.misconceptions,'축을 혼동함');assert.equal(r.students[0].simulationState.emotion,'긴장함');assert.equal(r.students[0].contextNote,'발표에 신중함');}finally{globalThis.fetch=old;}
+  try{const r=await (await call('setup',{plan,context:{studentPersonas:[{traits:{misconceptions:'축을 혼동함',emotion:'긴장함'},description:'발표에 신중함'}]}})).json();assert.equal(r.students[0].priorKnowledge,'미지정');assert.equal(r.students[0].name,'가상 학생 1');assert.equal(r.students[0].traits.misconceptions,'축을 혼동함');assert.equal(r.students[0].simulationState.emotion,'긴장함');assert.equal(r.students[0].contextNote,'발표에 신중함\n수업시간에 떠듦');assert.deepEqual(r.students[0].behaviors,['수업시간에 떠듦']);}finally{globalThis.fetch=old;}
 });
 
 test('reaction generation is gated by completed opening and carries evolving student memory',async()=>{

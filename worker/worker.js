@@ -8,7 +8,7 @@ import {retrieveCases,caseSources,groundCaseReferences,CASE_INSTRUCTION} from '.
 import {PERSONA_KEYWORDS,BEHAVIOR_KEYWORDS,personaKnowledgeLevel} from '../persona_keywords.js';
 import {teachingEvidence,unsupportedTools,isRepeated,revisionRequirements,finalEvidence,checkCoverage,explicitTimingIssues,explicitRequestConflicts,compact,DIALOGUE_REVIEW_INSTRUCTION} from './validation.js';
 import {SUBJECT_PERSPECTIVES,INTEGRATION_INSTRUCTION,INTEGRATION_REVIEW_INSTRUCTION,integrationIssue,checkIntegrationReview} from './integration_perspectives.js';
-import {personaName} from '../persona_identity.js';
+import {personaName,ensureChallengingPersona} from '../persona_identity.js';
 import {explicitContextFacts} from './context_facts.js';
 import {mergeContextPatch} from '../context_assistant.js';
 import {REVIEW_AGENTS,DOMAIN_REVIEWED_AGENTS,OUTPUT_POLICIES,OUTPUT_REVIEW_SCHEMA,OUTPUT_REVIEW_INSTRUCTION,generateReviewed,validationError,acceptedReview} from './output_review.js';
@@ -361,8 +361,9 @@ async function handleRoute(env, route, body, signal) {
     throw validationError('수업 대본',previousIssues);
   }
   if (route === 'setup') {
-    const personas = Array.isArray(context.studentPersonas) ? context.studentPersonas.slice(0, 8) : [];
-    const count = personas.length || 3;
+    const configuredPersonas = Array.isArray(context.studentPersonas) ? context.studentPersonas.slice(0, 8) : [];
+    const personas = ensureChallengingPersona(configuredPersonas.length?configuredPersonas:Array.from({length:3},()=>({keywords:[]})));
+    const count = personas.length;
     const teacher=await agent(env, 'teacher', '교사의 교수법을 분석하는 설계 에이전트입니다. 교사가 적은 수업 방식과 유지할 원칙을 우선해 교사 페르소나로 정리하세요. 말하지 않은 습관은 확정하지 마세요. flow는 3~5개로 작성하세요.', { plan, context }, 1600, signal);
     const students = Array.from({ length:count }, (_, index) => {
       const configured = personas[index] || {};

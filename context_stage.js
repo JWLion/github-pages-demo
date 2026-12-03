@@ -53,6 +53,7 @@ export function renderContextStage(context, keywordOptions, assistant,planBasics
       </div>
       <div class="form-section"><h3><span class="section-number">04</span> 학생 페르소나 설정</h3>
         <p class="persona-help">여기서 만든 가상 학생이 시뮬레이션에 등장합니다. 각 학생의 키워드를 고르고, 필요하면 특징을 자세히 적어 주세요.</p>
+        <p class="persona-simulation-note">다양한 교실 상황을 살펴볼 수 있도록 수업에 비협조적인 행동을 하는 가상 학생을 최소 1명 포함합니다. 아래 행동 키워드로 대상을 바꿀 수 있습니다.</p>
         <div class="field"><label for="studentContext">학급 전체의 사전지식과 참여 특성</label><textarea id="studentContext" name="studentContext" placeholder="예: 데이터 분석 경험은 적지만 사회 문제에 대한 관심은 높습니다.">${esc(c.studentContext || '')}</textarea><div class="field-help">실제 학생의 이름이나 민감한 개인정보는 입력하지 않아도 됩니다.</div></div>
         <div class="persona-editor-list">${personas.map((persona, index) => `<section class="persona-editor" data-persona-card data-persona-id="${esc(persona.id)}">
           <div class="persona-editor-head"><strong>${esc(personaName(persona,index))} <small>가상 학생 ${index + 1}</small></strong><button type="button" class="text-button" data-action="remove-persona" data-id="${esc(persona.id)}" ${personas.length === 1 ? 'disabled' : ''}>삭제</button></div>

@@ -23,3 +23,19 @@ export function toggleBehaviorText(description,keyword,checked){
 export function descriptionWithBehaviors(persona){
   return (persona.keywords||[]).filter(k=>BEHAVIOR_KEYWORDS.includes(k)).reduce((text,k)=>toggleBehaviorText(text,k,true),persona.description||'');
 }
+
+export function hasChallengingPersona(personas=[]){
+  return personas.some(persona=>(persona.keywords||[]).some(k=>BEHAVIOR_KEYWORDS.includes(k)));
+}
+
+// A deliberate virtual-classroom condition, not a claim about real students.
+// Preserve identities and teacher input; add only the minimum simulation behavior.
+export function ensureChallengingPersona(personas=[]){
+  const result=personas.length?personas:[newPersona()];
+  if(hasChallengingPersona(result))return result;
+  return result.map((persona,index)=>index===result.length-1?{
+    ...persona,
+    keywords:[...(persona.keywords||[]),BEHAVIOR_KEYWORDS[0]],
+    description:toggleBehaviorText(persona.description,BEHAVIOR_KEYWORDS[0],true)
+  }:persona);
+}
