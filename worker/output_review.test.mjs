@@ -28,10 +28,10 @@ test('every common output policy repairs rejected drafts and releases only an ap
 test('missing/contradictory review fields and reviewer outages cannot release AI content',async()=>{
   for(const review of [{approved:true},{...ok,grounded:false},{...ok,complete:false},{...ok,consistent:false},{...ok,issues:['누락']},{...ok,approved:'true'}]){
     assert.equal(acceptedReview(review),false);let generated=0;
-    await assert.rejects(generateReviewed({operation:'teacher',generate:async()=>{generated++;return {secretDraft:'hidden'};},review:async()=>review}),e=>e.validationFailed===true&&!e.message.includes('hidden'));
+    await assert.rejects(generateReviewed({operation:'feedback',generate:async()=>{generated++;return {secretDraft:'hidden'};},review:async()=>review}),e=>e.validationFailed===true&&!e.message.includes('hidden'));
     assert.equal(generated,3);
   }
-  await assert.rejects(generateReviewed({operation:'teacher',generate:async()=>({value:'hidden'}),review:async()=>{throw Error('reviewer offline');}}),/reviewer offline/);
+  await assert.rejects(generateReviewed({operation:'feedback',generate:async()=>({value:'hidden'}),review:async()=>{throw Error('reviewer offline');}}),/reviewer offline/);
 });
 test('explicit classroom facts recover all three omitted fields without mixing a student or subgroup',()=>{
   const message='초등학교 4학년 24명입니다. 다문화 학생은 5명입니다. 저는 짧게 질문하고 학생의 답을 기다립니다. 김하린은 3학년입니다.';

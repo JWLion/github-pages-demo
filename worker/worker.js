@@ -43,7 +43,6 @@ const schemas = {
     flow:arr(obj({ label:string, duration:string, steps:arr(obj({ stage:string, content:string, tool:string })) })),
     notes:arr(obj({ heading:string, paragraphs:arr(string), items:arr(string) }))
   }),
-  teacher:obj({ name:string, styleSummary:string, flow:arr(string), sampleLine:string }),
   attention:obj({ points:arr(obj({ id:string, sourceId:string, title:string, reason:string, possibleResponses:string, questionToExplore:string })) }),
   teacherTurn:obj({ line:string, intention:string }),
   studentTurn:obj({ line:string, signal:string, simulationState:obj({knowledge:arr(obj({concept:string,status:{type:'string',enum:['숙달','혼동','미지']},evidence:string})),emotion:string,memory:string}) }),
@@ -82,7 +81,7 @@ async function openAI(env, payload, signal) {
 
 async function rawAgent(env, name, instruction, data, maxOutput = 2000, signal) {
   const review=['lessonReview','dialogueReview','interactionReview','integrationReview','finalReview'].includes(name);
-  const model=name==='outputReview'?(env.OPENAI_REVIEW_MODEL||'gpt-4.1'):name==='interactionReview'?(env.OPENAI_INTERACTION_REVIEW_MODEL||env.OPENAI_REVIEW_MODEL||'gpt-4.1'):review?(env.OPENAI_REVIEW_MODEL||'gpt-4.1'):name==='layout'?(env.OPENAI_LAYOUT_MODEL||'gpt-4.1'):['context','personaInterview','attention'].includes(name)?(env.OPENAI_CONTEXT_MODEL||'gpt-4.1-mini'):['feedback','discussion','voice','teacher','checklist'].includes(name)?(env.OPENAI_GENERATION_MODEL||'gpt-4.1-mini'):['studentTurn','teacherTurn'].includes(name)?(env.OPENAI_SIMULATION_MODEL||'gpt-4.1-mini'):name==='lessonOpening'?(env.OPENAI_LESSON_MODEL||'gpt-4.1-mini'):name==='final'?(env.OPENAI_FINAL_MODEL||'gpt-4.1-mini'):name==='specialistFeedback'?(env.OPENAI_REVIEW_MODEL||'gpt-4.1-mini'):(env.OPENAI_MODEL||'gpt-4o-mini');
+  const model=name==='outputReview'?(env.OPENAI_REVIEW_MODEL||'gpt-4.1'):name==='interactionReview'?(env.OPENAI_INTERACTION_REVIEW_MODEL||env.OPENAI_REVIEW_MODEL||'gpt-4.1'):review?(env.OPENAI_REVIEW_MODEL||'gpt-4.1'):name==='layout'?(env.OPENAI_LAYOUT_MODEL||'gpt-4.1'):['context','personaInterview','attention'].includes(name)?(env.OPENAI_CONTEXT_MODEL||'gpt-4.1-mini'):['feedback','discussion','voice','checklist'].includes(name)?(env.OPENAI_GENERATION_MODEL||'gpt-4.1-mini'):['studentTurn','teacherTurn'].includes(name)?(env.OPENAI_SIMULATION_MODEL||'gpt-4.1-mini'):name==='lessonOpening'?(env.OPENAI_LESSON_MODEL||'gpt-4.1-mini'):name==='final'?(env.OPENAI_FINAL_MODEL||'gpt-4.1-mini'):name==='specialistFeedback'?(env.OPENAI_REVIEW_MODEL||'gpt-4.1-mini'):(env.OPENAI_MODEL||'gpt-4o-mini');
   const result = await openAI(env, {
     model,
     instructions:instruction + commonInstruction+'\n'+ELEMENTARY_INSTRUCTION,
@@ -138,7 +137,6 @@ function outputIssues(name,result,data){
   if(name==='voice')return result.points?.length?[]:['음성 피드백의 핵심 내용이 비었습니다.'];
   if(name==='feedback')return result.proposals?.length&&new Set(result.proposals.map(p=>p.id)).size===result.proposals.length&&result.proposals.every(p=>p.revision?.trim())?[]:['내용이 있는 수정 제안과 서로 다른 id가 필요합니다.'];
   if(name==='discussion')return result.reply?.trim()&&(!result.hasRevision||result.candidateRevision?.trim())?[]:['토론 답변 또는 적용할 변경안이 비었습니다.'];
-  if(name==='teacher')return result.styleSummary?.trim()?[]:['교사 페르소나 설명이 비었습니다.'];
   return [];
 }
 async function agent(env,name,instruction,data,maxOutput=2000,signal){
@@ -374,14 +372,20 @@ async function handleRoute(env, route, body, signal) {
     const configuredPersonas = Array.isArray(context.studentPersonas) ? context.studentPersonas.slice(0, 8) : [];
     const personas = ensureChallengingPersona(configuredPersonas.length?configuredPersonas:Array.from({length:3},()=>({keywords:[]})));
     const count = personas.length;
-    const teacher=await agent(env, 'teacher', '교사의 교수법을 분석하는 설계 에이전트입니다. 교사가 적은 수업 방식과 유지할 원칙을 우선해 교사 페르소나로 정리하세요. 말하지 않은 습관은 확정하지 마세요. flow는 3~5개로 작성하세요.', { plan, context }, 1600, signal);
+    // Step 2 settings are already reviewed or entered by the teacher. Copy them
+    // verbatim: a requested teaching goal is not evidence of a habitual style.
+    // AI scripts and dialogue are generated and independently reviewed later.
+    const teacher={id:'primary',name:'주교사',
+      styleSummary:typeof context.teachingStyle==='string'?context.teachingStyle:'',
+      priorities:typeof context.teacherPriorities==='string'?context.teacherPriorities:'',
+      flow:[],sampleLine:''};
     const students = Array.from({ length:count }, (_, index) => {
       const configured = personas[index] || {};
       const traits=cleanTraits(configured.traits);
       const tags=[traits.questionBehavior,traits.personality,traits.priorKnowledge].filter(Boolean).slice(0,2).map(t=>t.length>24?t.slice(0,24)+'…':t);
       return { id:`s${index+1}`, name:personaName(configured,index).slice(0,40), behaviors:(configured.keywords||[]).filter(k=>BEHAVIOR_KEYWORDS.includes(k)), priorKnowledgeLevel:personaKnowledgeLevel(configured), priorKnowledge:[personaKnowledgeLevel(configured)?'선행지식 '+personaKnowledgeLevel(configured):'',traits.priorKnowledge].filter(Boolean).join(' · ') || '미지정', participation:traits.questionBehavior || '미지정', learningPreference:traits.interest || '미지정', contextNote:configured.description?.trim() || '', personaKeyword:configured.keywords?.length ? configured.keywords.join(' · ') : tags.join(' · ') || '가상 학생',traits,simulationState:{knowledge:[],emotion:traits.emotion||'',memory:''} };
     });
-    return { teacher:{...teacher,id:'primary',name:'주교사'}, teachers:curriculumTeachers(context,plan), students };
+    return { teacher, teachers:curriculumTeachers(context,plan), students };
   }
   if (route === 'attention') {
     const planAnchors=plan.split(/\n+|(?<=[.!?。])\s+/).map(text=>text.trim()).filter(Boolean).map((text,i)=>({id:'anchor-'+(i+1),text}));

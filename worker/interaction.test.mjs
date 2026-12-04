@@ -51,7 +51,7 @@ test('an existing disruptive behavior is respected; deleting its persona restore
 });
 
 test('setup enforces at least one challenging student even for an older client without behavior settings',async()=>{
-  await mockModel(schema=>{assert.equal(schema,'teacher');return {styleSummary:'관찰 중심',flow:[],sampleLine:''};},async()=>{
+  await mockModel(()=>{assert.fail('Setup must not reinterpret confirmed context with AI');},async()=>{
     for(const studentPersonas of [[],[{name:'김하린',keywords:[]}],[{name:'이지우',keywords:['수업과 관련 없는 이야기를 자주 함']}]] ){
       const res=await call('setup',{plan,context:{studentPersonas}});assert.equal(res.status,200);
       const {students}=await res.json();assert.equal(students.length,studentPersonas.length||3);

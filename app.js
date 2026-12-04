@@ -403,7 +403,7 @@ async function submitContext(form) {
   // Missing context stays unspecified; it does not block the teacher's progress.
   try{assertElementaryContext(values);}catch(error){return toast(error.message);}
   state.context = values;
-  const stop = loading('교사와 학생 관점을 구성하고 있어요', '페르소나를 만든 뒤 원본의 첫 수업 장면으로 이동합니다.');
+  const stop = loading('입력한 교사·학생 설정을 불러오고 있어요', '확인한 설정으로 원본의 첫 수업 장면을 준비합니다.');
   try {
     await logEvent('context_submitted', { context:values });
     const setup = await api('setup', { plan:state.plan, context:state.context });
