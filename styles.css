@@ -356,11 +356,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .checklist-findings { list-style:none; padding:0; margin:16px 0; display:grid; gap:14px; }
 .checklist-findings > li { padding:16px; border:1px solid #dce8e0; border-radius:10px; background:#fff; min-width:0; }
 .checklist-item-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; color:#315d49; }
-.checklist-kind { font-size:11px; font-weight:700; padding:4px 8px; border-radius:20px; background:#f8e9df; color:#8c4e25; }
-.checklist-kind.confirmation { background:#e9eff7; color:#3d5e83; }
-.checklist-reason { font-size:14px; line-height:1.8; margin:12px 0; }
-.checklist-criterion { padding:10px 12px; background:#f4f7f5; border-radius:7px; font-size:12px; line-height:1.7; }
+.checklist-criterion { margin-top:12px; padding:12px 14px; background:#f4f7f5; border-radius:7px; font-size:12px; line-height:1.7; }
 .checklist-criterion p { margin:4px 0 0; }
+.checklist-followups { margin-top:12px; padding-top:12px; border-top:1px solid #dce8e0; color:#264f3e; }
+.checklist-followups > strong { font-size:13px; }
+.checklist-followups ul { margin:8px 0 0; padding-left:20px; font-size:14px; line-height:1.8; }
+.checklist-followups li + li { margin-top:8px; }
 .checklist-source { display:block; width:100%; margin:10px 0 0; padding:10px 12px; background:#fff; border:1px solid #dce8e0; border-radius:7px; text-align:left; font:inherit; color:#3c6653; cursor:pointer; }
 .checklist-source span { display:block; font-size:11px; margin-bottom:5px; font-weight:700; }
 .checklist-source q { font-size:12px; line-height:1.6; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
