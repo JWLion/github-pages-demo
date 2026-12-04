@@ -1,8 +1,8 @@
 export const CONTEXT_OPTIONS={wifi:['사용 가능','제한적','사용 어려움'],devices:['학생 개인 기기','모둠별 기기','교사 기기만','기기 없음']};
 const compact=value=>String(value||'').replace(/\s+/g,'').toLowerCase();
-const hardware=/기기|태블릿|태블렛|패드|컴퓨터|노트북|휴대폰|스마트폰|크롬북/;
+const hardware=/기기|디바이스|태블릿|태블렛|패드|컴퓨터|노트북|휴대폰|스마트폰|크롬북/;
 const network=/와이파이|인터넷|wifi|무선랜/i;
-const uncertain=/[?？]|모르|미정|확인해|확인해야|있으면|없으면|된다면|되면|가능하면|싶|예를들|예시|일지도|있는지|되는지|인지|있을까|없을까/;
+const uncertain=/[?？]|모르|미정|확인해|확인해야|있으면|없으면|된다면|되면|가능하면|싶|좋겠|예를들|예시|일지도|있는지|되는지|인지|있을까|없을까/;
 
 function classified(field,source){
   const t=compact(source);if(!t||uncertain.test(t))return '';
@@ -22,7 +22,10 @@ function classified(field,source){
     }
     const values=[];
     if(/각자|개인|1인1|일인일|한명당|한명에|한명.*한대|학생마다|아이들마다|학생.*한대씩|한대씩.*학생/.test(t))values.push('학생 개인 기기');
-    if(/모둠|조별|조마다|그룹/.test(t))values.push('모둠별 기기');
+    // A group may have one device for every member. Group location does not
+    // contradict an explicit per-student allocation; actual sharing does.
+    const shared=/모둠|조별|조마다|그룹/.test(t)&&(/공유|나눠|나누어|번갈아|돌려/.test(t)||/(?:모둠마다|모둠당|모둠별|조마다|조별)(?:(?!학생|아이|각자|개인).){0,20}(?:한대|1대)/.test(t));
+    if(/모둠|조별|조마다|그룹/.test(t)&&(!values.length||shared))values.push('모둠별 기기');
     if(/(?:교사|선생님|저|제|나)만.*(?:기기|태블릿|컴퓨터|노트북)|(?:교사|선생님|제|저).*(?:기기|태블릿|컴퓨터|노트북).*(?:만|한대)/.test(t))values.push('교사 기기만');
     if(values.length===1)return values[0];
   }

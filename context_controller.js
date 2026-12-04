@@ -22,6 +22,9 @@ export function createContextAssistant({api,getContext,setContext,render,toast,b
       for(const u of result.personaUpdates||[]){const index=getContext().studentPersonas.findIndex(p=>p.id===u.personaId)+1;state.changes.push({field:`가상 학생 ${index} · ${PERSONA_CRITERIA.find(c=>c.id===u.field)?.label||u.field}`,value:u.value,sourceQuote:u.sourceQuote});}
       if (state.changes.length) {state.used=true; state.reviewed=false;}
     } catch(error) {
+      // The displayed questions predate this answer and may now be answered.
+      // Keep them in history for a retry, but do not present them as new requests.
+      state.questions=[];
       state.messages.push({role:'assistant',text:`처리하지 못했습니다: ${error.message} 같은 답변을 다시 보내거나 입력란을 직접 수정해 주세요.`});
       state.draft=message; toast(error.message);
     } finally {state.busy=false; render();}
