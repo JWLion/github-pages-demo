@@ -425,6 +425,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .context-changes p { border-bottom:1px solid #dde8e1; padding-bottom:8px; overflow-wrap:anywhere; }
 .context-review { display:flex; gap:10px; padding:16px; border-radius:10px; background:#e6f3eb; line-height:1.7; font-size:13px; }
 .context-review input,.specialist-choice input { width:18px; height:18px; flex:none; accent-color:#276f56; }
+.context-footer .footer-hint { display:block; }
+@media(max-width:430px) { .context-footer { flex-wrap:wrap; } .context-footer .footer-hint { width:100%; } }
 .primary-teacher-label { font-weight:700; color:#276f56; margin-bottom:12px; }
 .specialist-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
 .specialist-choice { display:flex; gap:10px; align-items:center; border:1px solid #dbe7df; border-radius:10px; padding:13px; cursor:pointer; background:#fff; }

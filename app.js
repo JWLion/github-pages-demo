@@ -8,7 +8,7 @@ import {createLessonOpening} from './lesson_opening.js';
 import {assertElementaryContext} from './elementary_scope.js';
 import {renderCaseReferences} from './case_sources.js';
 import {extractPlanBasics} from './plan_context.js';
-import {renderPersonaSummary} from './persona_profile.js';
+import {renderPersonaSummary,hasSparsePersonaInformation,SPARSE_PERSONA_CONFIRMATION} from './persona_profile.js';
 import {downloadFinalPdf} from './pdf_export.js';
 import {newPersona,ensurePersonaNames,toggleBehaviorText,hasChallengingPersona,ensureChallengingPersona} from './persona_identity.js';
 
@@ -397,12 +397,13 @@ async function upload() {
 
 async function submitContext(form) {
   if (contextAssistant.state.busy || contextAssistant.state.recording) return toast('맥락 정리를 마친 뒤 진행해 주세요.');
-  if (contextAssistant.state.used && !contextAssistant.state.reviewed) return toast('자동 입력된 내용을 검토하고 검토 완료를 표시해 주세요.');
+  if (!contextAssistant.state.reviewed) return toast('전체 입력 내용을 확인하고 검토 완료를 표시해 주세요.');
   const values = readContextForm(form,state.context);
   values.studentPersonas=ensureChallengingPersona(values.studentPersonas);
   // Missing context stays unspecified; it does not block the teacher's progress.
   try{assertElementaryContext(values);}catch(error){return toast(error.message);}
   state.context = values;
+  if(hasSparsePersonaInformation(values)&&!confirm(SPARSE_PERSONA_CONFIRMATION))return;
   const stop = loading('입력한 교사·학생 설정을 불러오고 있어요', '확인한 설정으로 원본의 첫 수업 장면을 준비합니다.');
   try {
     await logEvent('context_submitted', { context:values });
@@ -700,6 +701,12 @@ async function download() {
   finally{pdfDownloading=false;stop();}
 }
 
+function invalidateContextReview(){
+  contextAssistant.state.reviewed=false;
+  const checkbox=document.querySelector('#context-reviewed');if(checkbox)checkbox.checked=false;
+  const button=document.querySelector('button[form="context-form"]');if(button)button.disabled=true;
+}
+
 app.addEventListener('change', event => {
   if (event.target.id === 'context-audio') {const file=event.target.files[0];event.target.value='';void contextAssistant.audio(file);}
   if (event.target.id === 'context-reviewed') {contextAssistant.state.reviewed=event.target.checked;rerenderPreservingScroll();}
@@ -713,7 +720,7 @@ app.addEventListener('change', event => {
     const field=event.target.closest('[data-persona-card]').querySelector('[data-persona-description]');
     field.value=toggleBehaviorText(field.value,event.target.value,event.target.checked);
   }
-  if (event.target.closest('#context-form')) state.context = readContextForm(event.target.form,state.context);
+  if (event.target.closest('#context-form')) {state.context = readContextForm(event.target.form,state.context);invalidateContextReview();}
 });
 
 app.addEventListener('input', event => {
@@ -731,7 +738,7 @@ app.addEventListener('input', event => {
     playback.speed = speedSteps[Number(event.target.value)];
     document.querySelector('#speed-value').textContent = `${playback.speed.toFixed(1)}×`;
   }
-  if (event.target.closest('#context-form')) state.context = readContextForm(event.target.form,state.context);
+  if (event.target.closest('#context-form')) {state.context = readContextForm(event.target.form,state.context);invalidateContextReview();}
 });
 
 app.addEventListener('submit', event => {
@@ -767,6 +774,7 @@ app.addEventListener('click', event => {
     state.context = readContextForm(document.querySelector('#context-form'),state.context);
     if (state.context.studentPersonas.length >= 8) return toast('가상 학생은 최대 8명까지 설정할 수 있습니다.');
     state.context.studentPersonas.push(newPersona(state.context.studentPersonas));
+    invalidateContextReview();
     quietLog('student_persona_added', { count:state.context.studentPersonas.length });
     render();
     document.querySelector('.persona-editor:last-child')?.scrollIntoView({ block:'nearest' });
@@ -775,6 +783,7 @@ app.addEventListener('click', event => {
     state.context = readContextForm(document.querySelector('#context-form'),state.context);
     if (state.context.studentPersonas.length <= 1) return;
     state.context.studentPersonas = state.context.studentPersonas.filter(persona => persona.id !== event.target.closest('[data-id]')?.dataset.id);
+    invalidateContextReview();
     if(!hasChallengingPersona(state.context.studentPersonas)){
       state.context.studentPersonas=ensureChallengingPersona(state.context.studentPersonas);
       toast('남은 가상 학생 중 1명에게 「수업시간에 떠듦」 특징을 설정했습니다.',false);

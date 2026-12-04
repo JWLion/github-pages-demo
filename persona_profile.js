@@ -7,6 +7,25 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 export function cleanTraits(traits={}) {
   return Object.fromEntries(PERSONA_FIELDS.filter(key=>typeof traits?.[key]==='string'&&traits[key].trim()).map(key=>[key,traits[key].trim().slice(0,1200)]));
 }
+export const SPARSE_PERSONA_CONFIRMATION='지금 상태로도 대화는 만들어지지만, 선생님께서 학생들에 대한 정보를 조금 더 주시면 제가 더 생생한 대화를 만들 수 있습니다. 그냥 진행할까요?';
+const hasPersonaInfo=value=>typeof value==='string'&&Boolean(value.trim())&&!/^(?:모름|모르겠(?:음|어요|습니다)|잘\s*모르겠(?:음|어요|습니다)|미지정|미입력|미정|알\s*수\s*없음|없음|없어요|없습니다|선택\s*안\s*함|[-?？]+)[.!。\s]*$/.test(value.trim());
+export function hasSparsePersonaInformation(context={}) {
+  const personas=Array.isArray(context.studentPersonas)?context.studentPersonas:[];
+  if(!personas.length)return true;
+  const sparse=personas.filter(persona=>{
+    const traits=cleanTraits(persona.traits);
+    const keywords=(persona.keywords||[]).filter(hasPersonaInfo);
+    // A behavior shortcut is also copied into the description; count it once.
+    const description=String(persona.description||'').split(/\n+/).filter(line=>!keywords.includes(line.trim())).join('\n');
+    const knowledge=Boolean(personaKnowledgeLevel(persona))||['priorKnowledge','misconceptions','achievement'].some(key=>hasPersonaInfo(traits[key]))||keywords.some(k=>/사전지식|선행지식/.test(k));
+    const characteristics=keywords.some(k=>!/사전지식|선행지식/.test(k))||['bigFive','personality'].some(key=>hasPersonaInfo(traits[key]));
+    const participation=['motivation','goalCommitment','selfEfficacy','stress','interest','emotion','questionBehavior','learningDifficulties','languageStyle','knowledgeChange'].some(key=>hasPersonaInfo(traits[key]));
+    // Advisory only: at least half of the students have fewer than two sources
+    // of useful information. Names, demographics and default labels don't count.
+    return [knowledge,characteristics,participation,hasPersonaInfo(description),hasPersonaInfo(context.studentContext)].filter(Boolean).length<2;
+  }).length;
+  return sparse>=Math.ceil(personas.length/2);
+}
 export function renderPersonaSummary(persona,index,simulationState){
   const traits=cleanTraits(persona.traits),known=PERSONA_CRITERIA.filter(c=>traits[c.id]);
   return `<div class="profile-dialog-head"><h2 id="persona-profile-title">${esc(personaName(persona,index))} 프로필</h2><button type="button" class="secondary" data-close-profile aria-label="프로필 닫기">닫기</button></div><p class="field-help">선생님이 선택하거나 알려주신 내용입니다. 현재 열린 작업에서만 유지됩니다.</p>${personaKnowledgeLevel(persona)?`<h3>학생의 선행 지식상태</h3><p>${esc(personaKnowledgeLevel(persona))}</p>`:''}<h3>선택한 키워드</h3><div class="profile-keywords">${(persona.keywords||[]).map(k=>`<span class="persona-tag">${esc(k)}</span>`).join('')||'<p>아직 선택한 키워드가 없습니다.</p>'}</div>${persona.description?`<h3>선생님이 알려주신 특징</h3><p class="profile-description">${esc(persona.description)}</p>`:''}${known.length?`<h3>대화에서 정리한 특성</h3><dl class="profile-traits">${known.map(c=>`<dt>${esc(c.label)}</dt><dd>${esc(traits[c.id])}</dd>`).join('')}</dl>`:''}${simulationState?.memory?`<h3>가상 수업에서 나타난 반응</h3><p class="profile-description">${esc(simulationState.memory)}</p>${simulationState.emotion?`<p>현재 가상 반응의 정서: ${esc(simulationState.emotion)}</p>`:''}`:''}<p class="field-help">알려주지 않은 특성은 추정해서 채우지 않습니다. 실제 학생의 성격 진단이 아닙니다.</p>`;

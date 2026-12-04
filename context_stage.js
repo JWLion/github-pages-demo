@@ -66,6 +66,6 @@ export function renderContextStage(context, keywordOptions, assistant,planBasics
         <p class="field-help">시뮬레이션에는 최대 8명의 가상 학생을 설정할 수 있습니다.</p>
       </div>
     </fieldset></form>
-    ${assistant.used ? `<label class="context-review"><input id="context-reviewed" type="checkbox" ${assistant.reviewed?'checked':''} ${assistant.busy||assistant.recording?'disabled':''}><span>자동 입력한 기본 정보·환경·교사·학생 설정을 검토했습니다.</span></label>` : ''}
-  </div><div class="panel-footer"><span class="footer-hint">입력 내용은 다음 단계의 시뮬레이션 조건이 됩니다.</span><button type="submit" form="context-form" class="primary" ${assistant.busy || assistant.recording || (assistant.used && !assistant.reviewed) ? 'disabled' : ''}>시뮬레이션 시작하기 →</button></div>`;
+    <label class="context-review"><input id="context-reviewed" type="checkbox" ${assistant.reviewed?'checked':''} ${assistant.busy||assistant.recording?'disabled':''}><span>${assistant.used?'자동 입력한':'입력한'} 기본 정보·환경·교사·학생 설정을 검토했습니다.</span></label>
+  </div><div class="panel-footer context-footer"><span class="footer-hint">입력 내용은 다음 단계의 시뮬레이션 조건이 됩니다.<br>전체 내용 확인한 후 검토 여부에 체크해주세요.</span><button type="submit" form="context-form" class="primary" ${assistant.busy || assistant.recording || !assistant.reviewed ? 'disabled' : ''}>시뮬레이션 시작하기 →</button></div>`;
 }
