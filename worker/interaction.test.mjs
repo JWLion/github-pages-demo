@@ -54,7 +54,7 @@ test('setup enforces at least one challenging student even for an older client w
   await mockModel(()=>{assert.fail('Setup must not reinterpret confirmed context with AI');},async()=>{
     for(const studentPersonas of [[],[{name:'김하린',keywords:[]}],[{name:'이지우',keywords:['수업과 관련 없는 이야기를 자주 함']}]] ){
       const res=await call('setup',{plan,context:{studentPersonas}});assert.equal(res.status,200);
-      const {students}=await res.json();assert.equal(students.length,studentPersonas.length||3);
+      const {students}=await res.json();assert.equal(students.length,studentPersonas.length||2);
       assert.ok(students.some(s=>s.behaviors.length>0));
       if(studentPersonas.length){assert.equal(students[0].name,studentPersonas[0].name);}
       if(studentPersonas[0]?.keywords.length)assert.deepEqual(students[0].behaviors,studentPersonas[0].keywords);
@@ -111,18 +111,18 @@ test('guidance streams a reviewed virtual teacher first and students answer that
     assert.deepEqual(events.filter(e=>e.type==='turn').map(e=>e.turn.role),['teacher','student']);assert.equal(events.at(-1).type,'done');assert.deepEqual(stages,['teacherTurn','interactionReview','studentTurn','interactionReview']);
   });
 });
-test('every interaction review criterion must pass even if overall approval says true',async()=>{
+test('individual interaction criteria trigger three regenerations and a review notice',async()=>{
   for(const failed of ['followsIntervention','nonRepetitive','personaConsistent']){
     let drafts=0;
     await mockModel(schema=>schema==='interactionReview'?{approved:true,[failed]:false,reason:'개별 검증 기준 미충족'}:(drafts++,response('컵 옆면에 작은 물방울이 여러 개 보입니다.')),async()=>{
       const r=await(await call('simulate',{...base,students:base.students.slice(0,1),interactionMode:'direct',direction:'컵의 옆면은 어떤가요?',intervention:{id:'strict-'+failed}})).json();
-      assert.equal(drafts,3);assert.deepEqual(r.turns,[]);
+      assert.equal(drafts,4);assert.equal(r.turns.length,1);assert.ok(r.turns[0].reviewWarnings.length);
     });
   }
 });
-test('rejected virtual-teacher directions cannot cause reactions to an unseen lesson',async()=>{
-  await mockModel(schema=>{if(schema==='interactionReview')return {approved:false,reason:'앞선 질문 반복'};assert.equal(schema,'teacherTurn');return {line:'컵은 어떤가요?',intention:'반복'};},async()=>{
-    const r=await(await call('simulate',{...base,interactionMode:'guide',direction:'말을 쉽게 해 주세요.'})).json();assert.deepEqual(r.turns,[]);
+test('threshold teacher turn is displayed before students react to that exact turn',async()=>{
+  await mockModel(schema=>{if(schema==='interactionReview')return {approved:false,reason:'앞선 질문 반복'};if(schema==='studentTurn')return response('컵 바깥에 물방울이 보여요.');assert.equal(schema,'teacherTurn');return {line:'컵은 어떤가요?',intention:'반복'};},async()=>{
+    const r=await(await call('simulate',{...base,interactionMode:'guide',direction:'말을 쉽게 해 주세요.'})).json();assert.equal(r.turns[0].role,'teacher');assert.ok(r.turns[0].reviewWarnings.length);assert.ok(r.turns.slice(1).every(t=>t.role==='student'));assert.ok(r.turns.length>1);
   });
 });
 test('uncooperative persona remains represented after the first automatic reaction',async()=>{

@@ -1,3 +1,4 @@
+import {beginActivity,showMessage,showReviewNotice,BACK_NAVIGATION_MESSAGE} from './ui_feedback.js';
 import { fallbackLessonTemplate, renderLessonTemplate } from './lesson_template.js';
 import { readContextForm, renderContextStage } from './context_stage.js';
 import { renderProposalStage } from './proposal_stage.js';
@@ -10,7 +11,7 @@ import {renderCaseReferences} from './case_sources.js';
 import {extractPlanBasics} from './plan_context.js';
 import {renderPersonaSummary,hasSparsePersonaInformation,SPARSE_PERSONA_CONFIRMATION} from './persona_profile.js';
 import {downloadFinalPdf} from './pdf_export.js';
-import {newPersona,ensurePersonaNames,toggleBehaviorText,hasChallengingPersona,ensureChallengingPersona} from './persona_identity.js';
+import {newPersona,defaultStudentPersonas,ensurePersonaNames,toggleBehaviorText,hasChallengingPersona,ensureChallengingPersona} from './persona_identity.js';
 
 const app = document.querySelector('#app');
 
@@ -27,7 +28,7 @@ import {formattedQuoteRange} from './plan_highlight.js';
 
 const state = {
   stage: 1, file: null, filename: '', plan: '', formattedBefore: null, originalPdfUrl:'', planMode: 'formatted', view: 'before',
-  context: { studentPersonas:ensureChallengingPersona(ensurePersonaNames(Array.from({length:3},()=>({id:crypto.randomUUID(),keywords:[],description:''})))) }, teacher: null, students: [],
+  context: { studentPersonas:defaultStudentPersonas() }, teacher: null, students: [],
   transcript: [], feedback: '', feedbackTranscript: '', summary: '', proposals: [], decisions: {}, final: null,
   discussions:{}, selectedProposalId:'', discussionDrafts:{}, pendingRevision:{},pendingRevisionReferences:{}, discussionBusy:false,
   scenes:[],sceneIndex:0,targetStudentIds:[],chatMode:'',chatDraft:'',checklist:emptyChecklist(),
@@ -43,7 +44,7 @@ const voice = { recognition:null, stream:null, chunks:[], discard:false, process
 let accessCode = '';
 const contextAssistant = createContextAssistant({api,getContext:()=>state.context,setContext:value=>{state.context={...value,studentPersonas:ensureChallengingPersona(value.studentPersonas)};},render:()=>{if(state.stage===2){rerenderPreservingScroll();const messages=document.querySelector('.context-messages');if(messages)messages.scrollTop=messages.scrollHeight;}},toast,blobBase64});
 const speedSteps = [0.5, 0.8, 1.0, 1.2, 1.5];
-const lessonOpening=createLessonOpening({api,getPayload:()=>({plan:state.plan,context:state.context,teacher:state.teacher,point:activePoint()}),onChange:()=>{
+const lessonOpening=createLessonOpening({api,onError:message=>toast(message),getPayload:()=>({plan:state.plan,context:state.context,teacher:state.teacher,point:activePoint()}),onChange:()=>{
   if(state.stage!==3)return;
   const slot=document.querySelector('#lesson-opening-slot');if(slot)slot.innerHTML=lessonOpening.markup();updatePlaybackUi();
   if(playback.skipWhenReady&&lessonOpening.state.script&&!lessonOpening.state.completed){
@@ -64,6 +65,8 @@ async function api(route, data = {}, signal) {
   const base = API_BASE_URL.replace(/\/$/, '');
   if (base.includes('YOUR-WORKER')) throw new Error('config.js에 배포한 Worker 주소를 먼저 입력해 주세요.');
   if (!accessCode || accessCode.length < 16) throw new Error('팀 접속 코드를 입력해 주세요.');
+  const finish=beginActivity();
+  try {
   const response = await fetch(`${base}/api/${route}`, {
     method:route === 'health' ? 'GET' : 'POST', signal,
     headers:{ 'content-type':'application/json', 'x-demo-access-code':accessCode },
@@ -71,11 +74,15 @@ async function api(route, data = {}, signal) {
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw Object.assign(new Error(String(result.error || `API 요청 실패 (HTTP ${response.status})`).replace(/Open\s*AI\b/gi,'AI')),{retryable:result.retryable===true||response.status>=500||response.status===429,issues:result.issues||[]});
+  if(result.reviewWarnings?.length)showReviewNotice(result.reviewWarnings);
   return result;
+  } finally {finish();}
 }
 
 async function apiStream(route, data, onTurn, signal) {
   const base = API_BASE_URL.replace(/\/$/, '');
+  let finish=beginActivity();
+  try {
   const response = await fetch(`${base}/api/${route}`, {
     method:'POST', signal,
     headers:{ 'content-type':'application/json', 'x-demo-access-code':accessCode },
@@ -98,35 +105,20 @@ async function apiStream(route, data, onTurn, signal) {
       if (!line) continue;
       const event = JSON.parse(line.slice(6));
       if (event.type === 'error') throw new Error(event.error || '시뮬레이션을 진행하지 못했습니다.');
-      if (event.type === 'turn') await onTurn(event.turn);
+      if (event.type === 'turn') {finish();if(event.turn.reviewWarnings?.length)showReviewNotice(event.turn.reviewWarnings);await onTurn(event.turn);finish=beginActivity();}
+      if (event.type === 'done') finish();
     }
     if (done) break;
   }
+  } finally {finish();}
 }
 
 // 체험판에서는 어떤 입력이나 조작도 기록하지 않습니다.
 function logEvent() { return Promise.resolve(); }
 function quietLog() {}
 
-function loading(title, detail = '잠시만 기다려 주세요.') {
-  document.querySelector('.loading-overlay')?.remove();
-  const element = document.createElement('div');
-  element.className = 'loading-overlay';
-  element.innerHTML = `<div class="loading-card" role="status" aria-live="polite"><div class="spinner"></div><strong>${esc(title)}</strong><p>${esc(detail)}</p></div>`;
-  document.body.append(element);
-  return () => element.remove();
-}
-
-function toast(message, isError = true) {
-  message=String(message).replace(/Open\s*AI\b/gi,'AI');
-  document.querySelector('.toast')?.remove();
-  const element = document.createElement('div');
-  element.className = `toast ${isError ? 'error' : ''}`;
-  element.setAttribute('role', 'alert');
-  element.textContent = message;
-  document.body.append(element);
-  setTimeout(() => element.remove(), 6500);
-}
+function loading(title,detail='잠시만 기다려 주세요.') { return beginActivity(title,detail,true); }
+function toast(message,isError=true) {showMessage(message,isError);}
 
 function brand() {
   return `<header class="topbar"><a href="./" class="brand" data-action="home" aria-label="수업연구실 처음으로"><span class="brand-icon">${icons.book}</span>수업연구실</a><div class="topbar-right"><span class="key-pill ready"><span class="dot"></span>실제 AI · 저장 안 함</span>${state.stage > 1 ? '<button type="button" class="top-ghost" data-action="new">새 AI 융합수업 지도안 시작</button>' : ''}</div></header>`;
@@ -168,6 +160,10 @@ function stageContent() {
 }
 
 function renderWorkspace() {
+  if(state.stage===2){
+    app.innerHTML=`<div class="app-shell">${brand()}<main class="workspace context-workspace"><div class="workspace-top"><div><h1 class="workspace-title">${esc(state.filename||'AI 융합수업 지도안')}</h1><p class="workspace-sub">수업 맥락을 한 항목씩 확인해 주세요.</p></div>${renderSteps()}</div><section class="panel context-stage-panel" aria-label="진행 중인 단계">${stageContent()}</section></main></div>`;
+    return;
+  }
   app.innerHTML = `<div class="app-shell">${brand()}<main class="workspace"><div class="workspace-top"><div><h1 class="workspace-title">${esc(state.filename || 'AI 융합수업 지도안')}</h1><p class="workspace-sub">${state.demoSample ? '체험용 예시 AI 융합수업 지도안 · 업로드한 PDF·DOCX의 내용은 분석하지 않습니다.' : '입력한 TXT·MD 내용으로 화면 흐름을 체험합니다.'}</p></div>${renderSteps()}</div><div class="workspace-grid"><section class="panel plan-panel" aria-label="AI 융합수업 지도안 미리보기"><div class="panel-header"><div class="panel-titleline"><span class="panel-badge">${icons.file}</span><div><h2>${state.stage === 6 && state.view === 'after' ? '수정 후 AI 융합수업 지도안' : 'AI 융합수업 지도안 초안'}</h2><small>왼쪽 문서를 스크롤하며 내용을 확인하세요</small></div></div>${state.stage === 6 ? `<div class="plan-tabs"><button type="button" data-action="view-before" class="${state.view === 'before' ? 'active' : ''}">Before</button><button type="button" data-action="view-after" class="${state.view === 'after' ? 'active' : ''}">After</button></div>` : '<small>원본 문서</small>'}</div><div class="plan-body"><article class="paper"><div class="paper-top">LESSON PLAN · ${state.stage === 6 && state.view === 'after' ? 'AFTER' : 'BEFORE'}</div><h3>${esc(state.stage === 6 && state.view === 'after' ? (state.final?.title || '수정된 AI 융합수업 지도안') : (state.filename || 'AI 융합수업 지도안 초안'))}</h3><div class="paper-meta">${state.stage === 6 && state.view === 'after' ? '교사가 승인한 변경을 반영한 수정본' : '업로드한 문서의 텍스트'}</div><div class="plan-content" id="plan-content"></div></article></div></section><section class="panel stage-panel" aria-label="진행 중인 단계">${stageContent()}</section></div></main></div>`;
   document.querySelector('.workspace-sub').textContent = state.demoSample ? '예시 문서 · 실제 AI 에이전트로 진행 중입니다.' : '업로드한 문서의 실제 내용을 AI가 분석했습니다.';
   const showingAfter = state.stage === 6 && state.view === 'after';
@@ -277,7 +273,7 @@ function turnMarkup(turn) {
   const keywords = keywordText.split(' · ').map(value => value.trim()).filter(Boolean);
   const tag = turn.role === 'student' ? `${keywords.slice(0, 3).map(value => `<span class="persona-tag">${esc(value)}</span>`).join('')}${keywords.length > 3 ? `<span class="persona-tag" title="${esc(keywordText)}">+${keywords.length - 3}</span>` : ''}` : `<span class="persona-tag">${esc(turn.subject ? turn.subject+' · 교과융합' : '주교사 · 나')}</span>`;
   const sources = turn.sources?.length ? `<details class="curriculum-sources"><summary>참고한 교육과정 ${turn.sources.length}개</summary>${turn.sources.map(s=>`<p><a href="./Rag/${encodeURIComponent(s.file)}#page=${Number(s.page)}" target="_blank" rel="noopener"><b>${esc(s.file)} · PDF ${Number(s.page)}쪽${s.ocr?' · 스캔 전사':''}</b></a><br>${esc(s.text)}</p>`).join('')}</details>` : '';
-  return `<div class="turn ${esc(turn.role)}"><div class="avatar">${turn.role === 'teacher' ? 'T' : esc(String(turn.speaker || '?')[0])}</div><div class="turn-inner"><div class="turn-name">${esc(turn.speaker)} <span class="role-label">· ${turn.role === 'teacher' ? '교사' : '학생'}</span>${tag}${turn.role==='student'?`<button class="turn-profile" type="button" data-action="show-persona-profile" data-id="${esc(turn.studentId)}">프로필</button>`:''}</div><div class="bubble">${esc(turn.text)}</div><div class="signal">${turn.role === 'teacher' ? '수업 의도' : '관찰 신호'} · ${esc(turn.meta)}</div>${turn.validation?`<small class="validated-turn">✓ ${esc(turn.validation)}</small>`:""}${sources}</div></div>`;
+  return `<div class="turn ${esc(turn.role)}"><div class="avatar">${turn.role === 'teacher' ? 'T' : esc(String(turn.speaker || '?')[0])}</div><div class="turn-inner"><div class="turn-name">${esc(turn.speaker)} <span class="role-label">· ${turn.role === 'teacher' ? '교사' : '학생'}</span>${tag}${turn.role==='student'?`<button class="turn-profile" type="button" data-action="show-persona-profile" data-id="${esc(turn.studentId)}">프로필</button>`:''}</div><div class="bubble">${esc(turn.text)}</div><div class="signal">${turn.role === 'teacher' ? '수업 의도' : '관찰 신호'} · ${esc(turn.meta)}</div>${turn.validation?`<small class="validated-turn">${turn.reviewWarnings?.length?'△':'✓'} ${esc(turn.validation)}</small>`:""}${sources}</div></div>`;
 }
 
 function activePoint(){return state.scenes[state.sceneIndex]||{};}
@@ -309,7 +305,7 @@ async function reviewChecklist(){
   review.busy=true;review.error='';if(state.stage===4)rerenderPreservingScroll();
   try{
     const result=await api('checklist-review',{plan:state.plan});
-    if(!result.verification?.checked||result.checkedCount!==15||!Array.isArray(result.findings)||result.findings.length>5)throw Error('검토 결과가 완전하지 않아 표시하지 않았습니다. 다시 시도해 주세요.');
+    if((!result.verification?.checked&&!result.verification?.thresholdReached)||!Array.isArray(result.findings)||result.findings.length>5)throw Error('검토 결과가 완전하지 않아 표시하지 않았습니다. 다시 시도해 주세요.');
     review.result=result;
   }catch(error){review.error=error.message;}
   finally{review.busy=false;if(state.checklist===review&&state.stage===4)rerenderPreservingScroll();}
@@ -344,7 +340,7 @@ function feedbackStage() {
 
 function finalStage() {
   const changes = state.final?.changeLog || [];
-  return `<div class="stage-scroll"><div class="stage-overline">STEP 06 · COMPLETE</div><h2 class="stage-heading">AI 융합수업 지도안이 완성됐어요</h2><p class="stage-desc">왼쪽 After에서 차시별 소개 사례와 학생들의 예상 의견을 확인하세요. Before와 오가며 비교하거나 수정본을 내려받을 수 있습니다.</p><div class="complete-banner"><span class="big-check">✓</span><div><h3>교사 승인 내용 반영 완료</h3><p>선택한 수정안을 원본 AI 융합수업 지도안에 반영했습니다.</p></div></div><div class="form-section"><h3><span class="section-number">✓</span> 이번에 반영한 변경</h3>${changes.length ? `<ol class="change-list">${changes.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : '<p class="empty-note">반영된 변경이 없습니다. 왼쪽 탭에서 원본을 확인할 수 있습니다.</p>'}</div>${state.final?.validation?.checked?`<details class="final-validation"><summary>✓ 요청 반영 검토 완료 · ${state.final.validation.checks.length}개 항목</summary>${state.final.validation.checks.map(c=>`<p><b>${esc(c.text)}</b><br>${esc(c.evidenceQuote||c.reason)}</p>`).join('')}<p>누락 수정 ${state.final.validation.repairCount}회</p></details>`:''}${renderCaseReferences(state.final?.caseReferences,'승인한 제안에서 참고한 초등 수업사례')}</div><div class="panel-footer"><button class="text-button" type="button" data-action="back-proposals">← 제안 다시 확인</button><button class="primary" type="button" data-action="download">최종 수정본 PDF 다운로드 ↓</button></div>`;
+  return `<div class="stage-scroll"><div class="stage-overline">STEP 06 · COMPLETE</div><h2 class="stage-heading">AI 융합수업 지도안이 완성됐어요</h2><p class="stage-desc">왼쪽 After에서 차시별 소개 사례와 학생들의 예상 의견을 확인하세요. Before와 오가며 비교하거나 수정본을 내려받을 수 있습니다.</p><div class="complete-banner"><span class="big-check">✓</span><div><h3>${state.final?.validation?.thresholdReached?'수정본 생성 완료 · 최종 확인 필요':'교사 승인 내용 반영 완료'}</h3><p>${state.final?.validation?.thresholdReached?'남은 검토 의견과 지도안을 함께 확인해 주세요.':'선택한 수정안을 원본 AI 융합수업 지도안에 반영했습니다.'}</p></div></div><div class="form-section"><h3><span class="section-number">✓</span> 이번에 반영한 변경</h3>${changes.length ? `<ol class="change-list">${changes.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : '<p class="empty-note">반영된 변경이 없습니다. 왼쪽 탭에서 원본을 확인할 수 있습니다.</p>'}</div>${state.final?.reviewWarnings?.length?`<div class="final-review-warning"><strong>남은 점검 사항</strong><ul>${state.final.reviewWarnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`:''}${state.final?.validation?.checked?`<details class="final-validation"><summary>✓ 요청 반영 검토 완료 · ${state.final.validation.checks.length}개 항목</summary>${state.final.validation.checks.map(c=>`<p><b>${esc(c.text)}</b><br>${esc(c.evidenceQuote||c.reason)}</p>`).join('')}<p>누락 수정 ${state.final.validation.repairCount}회</p></details>`:''}${renderCaseReferences(state.final?.caseReferences,'수정에 참고한 초등 우수 수업사례')}</div><div class="panel-footer"><button class="text-button" type="button" data-action="back-proposals">← 제안 다시 확인</button><button class="primary" type="button" data-action="download">최종 수정본 PDF 다운로드 ↓</button></div>`;
 }
 
 function render() { state.stage === 1 ? renderIntro() : renderWorkspace(); }
@@ -708,7 +704,6 @@ function invalidateContextReview(){
 }
 
 app.addEventListener('change', event => {
-  if (event.target.id === 'context-audio') {const file=event.target.files[0];event.target.value='';void contextAssistant.audio(file);}
   if (event.target.id === 'context-reviewed') {contextAssistant.state.reviewed=event.target.checked;rerenderPreservingScroll();}
   if (event.target.id === 'file-input') setFile(event.target.files[0]);
   if (event.target.id === 'chat-speed') quietLog('simulation_speed_changed', { speed:playback.speed });
@@ -759,8 +754,11 @@ app.addEventListener('click', event => {
   if (decision) { state.decisions[decision.dataset.id].status = decision.dataset.decision; quietLog('proposal_decision', { proposalId:decision.dataset.id, decision:decision.dataset.decision, text:state.decisions[decision.dataset.id].text }); rerenderPreservingScroll(); return; }
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
+  if(action==='back-simulation'&&(voice.recognition||voice.processing))return toast('녹음과 음성 정리가 끝난 뒤 시뮬레이션으로 돌아가 주세요.');
+  if(['back-context','back-simulation','back-feedback','back-proposals'].includes(action)&&!confirm(BACK_NAVIGATION_MESSAGE))return;
   quietLog('button_clicked', { action });
-  if (action === 'home' || action === 'new') { event.preventDefault(); if (state.stage > 1 && !confirm('현재 작업을 지우고 새 AI 융합수업 지도안을 시작할까요?')) return; stopPlayback(true); stopVoiceRecording(true); location.reload(); }
+  if (action === 'home' || action === 'new') { event.preventDefault(); if (state.stage > 1 && !confirm(BACK_NAVIGATION_MESSAGE)) return; stopPlayback(true); stopVoiceRecording(true); location.reload(); }
+  else if (action === 'context-section' || action === 'context-voice') {contextAssistant.selectSection(event.target.closest('[data-section]').dataset.section,action==='context-voice');}
   else if (action === 'context-open') contextAssistant.toggle();
   else if (action === 'context-send') contextAssistant.send();
   else if (action === 'context-record') void contextAssistant.record();
@@ -770,6 +768,12 @@ app.addEventListener('click', event => {
   else if (action === 'remove-file') { state.file = null; render(); }
   else if (action === 'upload') upload();
   else if (action === 'sample') { state.file = null; void upload(); }
+  else if(action==='clear-big-five'){
+    state.context=readContextForm(document.querySelector('#context-form'),state.context);
+    const id=event.target.closest('[data-id]').dataset.id;
+    state.context.studentPersonas=state.context.studentPersonas.map(p=>p.id===id?{...p,bigFiveScores:{}}:p);
+    invalidateContextReview();rerenderPreservingScroll();
+  }
   else if (action === 'add-persona') {
     state.context = readContextForm(document.querySelector('#context-form'),state.context);
     if (state.context.studentPersonas.length >= 8) return toast('가상 학생은 최대 8명까지 설정할 수 있습니다.');

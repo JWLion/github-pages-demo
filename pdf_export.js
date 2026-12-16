@@ -59,7 +59,8 @@ export function buildFinalPdf(final){
     content.push({text:student.name,bold:true,color:'#275E46',margin:[0,8,0,5]});
     if(student.bullets?.length)content.push({ul:student.bullets.map(text),margin:[0,0,0,10]});
   }}
-  if(final.caseReferences?.length){content.push(section('승인한 제안의 참고 자료'));for(const r of final.caseReferences){
+  if(final.reviewWarnings?.length)content.push(section('교사 확인이 필요한 점검 사항'),{text:'최대 3회 재생성 후에도 아래 검토 의견이 남아 있습니다.',margin:[0,0,0,7]},{ul:final.reviewWarnings.map(text),margin:[0,0,0,10]});
+  if(final.caseReferences?.length){content.push(section('수정에 참고한 초등 우수 수업사례'));for(const r of final.caseReferences){
     content.push({text:r.title||r.file,bold:true,margin:[0,10,0,4]},
       {text:[r.file,r.location].filter(Boolean).join(' · '),color:'#52677A',fontSize:8.5,margin:[0,0,0,5]},
       {text:text(r.sourceQuote),margin:[9,0,0,6]});

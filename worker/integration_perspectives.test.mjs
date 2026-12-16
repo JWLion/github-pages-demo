@@ -56,13 +56,13 @@ test('later subjects see earlier cognitive contributions; paraphrased overlap is
   try{const value=await(await call({...body,context:{...body.context,specialistTeachers:['국어','수학']}})).json();assert.equal(mathDrafts,2);assert.deepEqual(value.turns.map(t=>t.subject),['국어','수학']);assert.equal(value.turns[0].planQuote,value.turns[1].planQuote);assert.notEqual(value.turns[0].cognition.thinking,value.turns[1].cognition.thinking);}finally{globalThis.fetch=old;}
 });
 
-test('no useful contribution may be skipped even on the first round; persistent invalid feedback is never displayed',async()=>{
+test('no useful contribution may be skipped even on the first round; persistent review issues are disclosed after three regenerations',async()=>{
   const old=globalThis.fetch;let calls=0;
   try{
     globalThis.fetch=async()=>{calls++;return output({...draft(),line:''});};
     let value=await(await call(body)).json();assert.equal(calls,1);assert.deepEqual(value.turns,[]);assert.match(value.notice,/구별되는 교과 관점/);
     calls=0;globalThis.fetch=async()=>{calls++;return output({...draft(),cognition:{...draft().cognition,thinking:''}});};
-    value=await(await call(body)).json();assert.equal(calls,3);assert.deepEqual(value.turns,[]);
+    value=await(await call(body)).json();assert.equal(calls,4);assert.equal(value.turns.length,1);assert.ok(value.turns[0].reviewWarnings.length);
   }finally{globalThis.fetch=old;}
 });
 

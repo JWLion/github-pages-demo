@@ -25,13 +25,12 @@ test('every common output policy repairs rejected drafts and releases only an ap
     assert.equal(value.value,'fixed');assert.deepEqual(events,['generate0','reviewbad','generate1','reviewfixed']);
   }
 });
-test('missing/contradictory review fields and reviewer outages cannot release AI content',async()=>{
+test('review issues and reviewer outages release the last result with a threshold notice',async()=>{
   for(const review of [{approved:true},{...ok,grounded:false},{...ok,complete:false},{...ok,consistent:false},{...ok,issues:['누락']},{...ok,approved:'true'}]){
     assert.equal(acceptedReview(review),false);let generated=0;
-    await assert.rejects(generateReviewed({operation:'feedback',generate:async()=>{generated++;return {secretDraft:'hidden'};},review:async()=>review}),e=>e.validationFailed===true&&!e.message.includes('hidden'));
-    assert.equal(generated,3);
+    let notice;const result=await generateReviewed({operation:'feedback',generate:async()=>{generated++;return {value:'draft'};},review:async()=>review,onFallback:n=>notice=n});assert.equal(result.value,'draft');assert.equal(notice.regenerations,3);assert.ok(notice.issues.length);assert.equal(generated,4);
   }
-  await assert.rejects(generateReviewed({operation:'feedback',generate:async()=>({value:'hidden'}),review:async()=>{throw Error('reviewer offline');}}),/reviewer offline/);
+  let notice;const result=await generateReviewed({operation:'feedback',generate:async()=>({value:'draft'}),review:async()=>{throw Error('reviewer offline');},onFallback:n=>notice=n});assert.equal(result.value,'draft');assert.match(notice.issues.join(' '),/reviewer offline/);
 });
 test('explicit classroom facts recover all three omitted fields without mixing a student or subgroup',()=>{
   const message='초등학교 4학년 24명입니다. 다문화 학생은 5명입니다. 저는 짧게 질문하고 학생의 답을 기다립니다. 김하린은 3학년입니다.';
@@ -90,12 +89,12 @@ test('attention quotes are copied from source anchors and invalid anchors are re
   };
   try{const res=await call('attention',{plan,context:{}});assert.equal(res.status,200);const value=await res.json();assert.ok(plan.includes(value.points[0].quote));assert.equal(drafts,2);assert.equal(reviews,2);}finally{globalThis.fetch=old;}
 });
-test('unresolved autofill never returns fields or an invented completion message',async()=>{
+test('unresolved autofill keeps grounded facts and discloses the remaining review',async()=>{
   const old=globalThis.fetch;let calls=0;
   globalThis.fetch=async(_,options)=>{const p=JSON.parse(options.body);calls++;return output(p.text.format.name==='outputReview'?{...ok,complete:false,approved:false,issues:['누락']}:{reply:'완료됐습니다',updates:[],questions:[]});};
-  try{const res=await call('context-assist',{context:{},message:'초등학교 4학년 24명입니다.'});assert.equal(res.status,400);const r=await res.json();assert.equal(r.updates,undefined);assert.equal(r.reply,undefined);assert.equal(r.retryable,false);assert.equal(calls,6);}finally{globalThis.fetch=old;}
+  try{const res=await call('context-assist',{context:{},message:'초등학교 4학년 24명입니다.'});assert.equal(res.status,200);const r=await res.json();assert.equal(r.updates.find(u=>u.field==='classSize').value,'24명');assert.equal(r.verification.checked,false);assert.equal(r.verification.thresholdReached,true);assert.ok(r.reviewWarnings.length);assert.equal(calls,8);}finally{globalThis.fetch=old;}
 });
-test('speech is independently transcribed and rejected audio bytes never reach the client',async()=>{
+test('speech is independently transcribed and remaining issues accompany bounded output',async()=>{
   const old=globalThis.fetch;let generations=0,transcriptions=0,reviews=0;const script='차가운 컵의 바깥을 관찰하고 눈으로 본 사실을 한 가지 말해 봅시다. '.repeat(2);
   globalThis.fetch=async(url,options)=>{
     if(url.endsWith('/audio/transcriptions')){transcriptions++;return Response.json({text:script+' 태블릿을 꺼내세요.'});}
@@ -103,10 +102,10 @@ test('speech is independently transcribed and rejected audio bytes never reach t
     if(p.text?.format.name==='outputReview'){reviews++;const data=JSON.parse(p.input);assert.match(data.candidate.independentTranscript,/태블릿/);assert.equal(data.source.script,script);return output({...ok,approved:false,grounded:false,issues:['원문에 없는 태블릿 지시 추가']});}
     generations++;return Response.json({choices:[{finish_reason:'stop',message:{audio:{data:btoa('unreviewed sound'),transcript:script}}}]});
   };
-  try{const res=await call('lesson-speech',{script});assert.equal(res.status,400);const value=await res.json();assert.equal(value.base64,undefined);assert.equal(generations,3);assert.equal(transcriptions,3);assert.equal(reviews,3);}finally{globalThis.fetch=old;}
+  try{const res=await call('lesson-speech',{script});assert.equal(res.status,200);const value=await res.json();assert.ok(value.base64);assert.equal(value.verification.checked,false);assert.match(value.reviewWarnings.join(" "),/태블릿/);assert.equal(generations,4);assert.equal(transcriptions,4);assert.equal(reviews,4);}finally{globalThis.fetch=old;}
 });
 
-test('a reviewed final plan is still withheld when its display layout loses content',async()=>{
+test('final layout issues are disclosed without withholding the generated plan',async()=>{
   const old=globalThis.fetch;let layouts=0;
   const plan='수업명: 차가운 컵 관찰\n학년: 초등학교 4학년\n도입: 컵을 관찰하고 사실을 기록한다.';
   globalThis.fetch=async(_,options)=>{
@@ -120,5 +119,5 @@ test('a reviewed final plan is still withheld when its display layout loses cont
     assert.equal(p.text.format.name,'outputReview');assert.equal(data.operation,'layout');
     return output({...ok,approved:false,complete:false,issues:['도입의 활동 내용 누락']});
   };
-  try{const res=await call('final',{plan,context:{},feedback:'',approved:[]});assert.equal(res.status,400);const body=await res.json();assert.equal(body.formatted,undefined);assert.equal(body.revisedPlan,undefined);assert.equal(layouts,3);}finally{globalThis.fetch=old;}
+  try{const res=await call('final',{plan,context:{},feedback:'',approved:[]});assert.equal(res.status,200);const body=await res.json();assert.ok(body.formatted);assert.ok(body.revisedPlan.includes(plan));assert.equal(body.validation.checked,false);assert.equal(body.validation.thresholdReached,true);assert.equal(layouts,4);}finally{globalThis.fetch=old;}
 });

@@ -11,3 +11,8 @@ test('PDF fallback preserves text and missing layout content; filenames are safe
   assert.match(JSON.stringify(buildFinalPdf({revisedPlan:source})),/먼저 예측/);assert.deepEqual(remainingPlanLines('누락된 문장입니다.',{identity:{subject:'과학'}}),['누락된 문장입니다.']);
   assert.equal(finalPdfFilename('수업 계획서.docx'),'수업 계획서_수정본.pdf');assert.equal(finalPdfFilename(''), 'AI 융합수업 지도안_수정본.pdf');assert.doesNotMatch(finalPdfFilename('../교안?.pdf'),/[\\/?:]/);assert.throws(()=>buildFinalPdf({}),/최종 수정본/);
 });
+
+test('PDF retains unresolved validation notes when a threshold result is downloaded',()=>{
+  const json=JSON.stringify(buildFinalPdf({revisedPlan:SAMPLE_PLAN,reviewWarnings:['전개 단계의 시간 배분을 확인해 주세요.']}));
+  assert.match(json,/최대 3회 재생성/);assert.match(json,/전개 단계의 시간 배분/);
+});

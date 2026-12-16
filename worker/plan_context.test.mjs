@@ -27,8 +27,8 @@ test('conflicts, examples and activity numbers do not become basic facts',()=>{
 test('context form keeps hidden student traits when visible fields change',()=>{
   const original=globalThis.FormData;globalThis.FormData=class{*[Symbol.iterator](){yield ['subject','수학'];}};
   const context={specialistTeachers:['과학'],studentPersonas:[{id:'p1',traits:{emotion:'긴장함',misconceptions:'물방울이 컵에서 샌다고 생각함'},description:'이전 설명',keywords:['발표에 신중']}]};
-  const card={dataset:{personaId:'p1'},querySelector:()=>({value:'새로 편집한 설명'}),querySelectorAll:()=>[{value:'성실성 · 계획적임'}]};
-  try{const next=readContextForm({querySelectorAll:()=>[card]},context);assert.equal(next.subject,'수학');assert.deepEqual(next.studentPersonas[0].traits,context.studentPersonas[0].traits);assert.deepEqual(next.studentPersonas[0].keywords,['발표에 신중','성실성 · 계획적임']);assert.equal(next.studentPersonas[0].description,'새로 편집한 설명');assert.deepEqual(next.specialistTeachers,['과학']);}finally{globalThis.FormData=original;}
+  const card={dataset:{personaId:'p1'},querySelector:()=>({value:'새로 편집한 설명'}),querySelectorAll:selector=>selector==='[data-persona-keyword]:checked'?[{value:'수업시간에 떠듦'}]:[]};
+  try{const next=readContextForm({querySelectorAll:()=>[card]},context);assert.equal(next.subject,'수학');assert.deepEqual(next.studentPersonas[0].traits,context.studentPersonas[0].traits);assert.deepEqual(next.studentPersonas[0].keywords,['발표에 신중','수업시간에 떠듦']);assert.equal(next.studentPersonas[0].description,'새로 편집한 설명');assert.deepEqual(next.specialistTeachers,['과학']);}finally{globalThis.FormData=original;}
 });
 test('Step 2 hides the long profile and teacher selector, exposes read-only profiles on demand',()=>{
   const persona={id:'a',keywords:['도전적임'],description:'사례를 좋아함',traits:{emotion:'기대함',name:'<script>가상 이름</script>'}};

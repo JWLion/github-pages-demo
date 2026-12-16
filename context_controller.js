@@ -1,8 +1,17 @@
+import {scopedContextResult} from './context_sections.js';
 import {mergeContextPatch} from './context_assistant.js';
 import {PERSONA_CRITERIA} from './persona_profile.js';
 
 export function createContextAssistant({api,getContext,setContext,render,toast,blobBase64}) {
-  const state = {open:false,busy:false,recording:false,reviewed:false,verified:false,used:false,messages:[],questions:[],changes:[],draft:'',transcript:'',focusPersonaId:'',questionRounds:0};
+  const state = {activeSection:'basic',open:false,busy:false,recording:false,reviewed:false,verified:false,used:false,messages:[],questions:[],changes:[],draft:'',transcript:'',focusPersonaId:'',questionRounds:0};
+  const threads=new Map();
+  const threadKeys=['messages','questions','changes','draft','transcript','focusPersonaId','verified'];
+  function selectSection(section,open=false){
+    if(state.busy||state.recording)return;
+    if(state.activeSection!==section){threads.set(state.activeSection,Object.fromEntries(threadKeys.map(k=>[k,state[k]])));
+      Object.assign(state,{messages:[],questions:[],changes:[],draft:'',transcript:'',focusPersonaId:'',verified:false},threads.get(section)||{});}
+    state.activeSection=section;state.open=open;render();
+  }
   let recorder = null, stream = null, timer = null, discard = false;
   async function analyze(message, alreadyBusy=false) {
     if (state.busy && !alreadyBusy) return;
@@ -10,7 +19,7 @@ export function createContextAssistant({api,getContext,setContext,render,toast,b
     if (message) state.messages.push({role:'user',text:message});
     state.busy=true; state.verified=false; state.open=true; state.draft=''; render();
     try {
-      const result = await api('context-assist',{context:getContext(),history,message,focusPersonaId:state.focusPersonaId,questionRounds:state.questionRounds,currentQuestions:state.questions});
+      const result = scopedContextResult(await api('context-assist',{section:state.activeSection,context:getContext(),history,message,focusPersonaId:state.focusPersonaId,questionRounds:state.questionRounds,currentQuestions:state.questions}),state.activeSection);
       setContext(mergeContextPatch(getContext(),result));
       state.verified=result.verification?.checked===true;
       state.questions=state.questionRounds>=3?[]:result.questions||[];
@@ -51,7 +60,7 @@ export function createContextAssistant({api,getContext,setContext,render,toast,b
   async function record() {
     if(state.recording) {stop();return;}
     if(state.busy) return;
-    if(!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('마이크를 지원하는 Chrome 또는 Edge를 사용하거나 녹음 파일을 올려 주세요.');
+    if(!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('마이크를 지원하는 Chrome 또는 Edge를 사용하거나 입력란에 직접 적어 주세요.');
     state.busy=true;render();
     try {
       stream=await navigator.mediaDevices.getUserMedia({audio:true});
@@ -60,10 +69,10 @@ export function createContextAssistant({api,getContext,setContext,render,toast,b
       recorder=current;discard=false;let chunks=[],size=0;
       current.ondataavailable=e=>{if(e.data.size){chunks.push(e.data);size+=e.data.size;if(size>8*1024*1024) stop();}};
       current.onstop=()=>{const blob=new Blob(chunks,{type:current.mimeType||'audio/webm'});chunks=[];state.recording=false;state.busy=false;if(discard){render();return;}void audio(blob);};
-      current.onerror=()=>{stop(true);toast('녹음을 진행하지 못했습니다. 파일 업로드를 사용해 주세요.');};
+      current.onerror=()=>{stop(true);toast('녹음을 진행하지 못했습니다. 입력란에 직접 적거나 다시 녹음해 주세요.');};
       current.start(1000);state.recording=true;state.busy=false;
       timer=setTimeout(()=>stop(),180000);render();
     } catch(error){stop(true);state.busy=false;render();toast(error.name==='NotAllowedError'?'마이크 권한을 허용해 주세요.':error.message);}
   }
-  return {state,audio,record,stop,askPersona:id=>{if(state.busy||state.recording)return;state.focusPersonaId=id;void analyze('');},send:()=>{if(state.draft.trim())void analyze(state.draft.trim());},toggle:()=>{state.open=!state.open;render();if(state.open&&!state.messages.length)void analyze('');}};
+  return {state,audio,record,stop,selectSection,askPersona:id=>{if(state.busy||state.recording)return;selectSection('students',true);state.focusPersonaId=id;void analyze('');},send:()=>{if(state.draft.trim())void analyze(state.draft.trim());},toggle:()=>{state.open=!state.open;render();}};
 }

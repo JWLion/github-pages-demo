@@ -1,7 +1,7 @@
 import {splitLessonScript,LESSON_VOICE_RATE} from './lesson_audio.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const time=v=>`${Math.floor((v||0)/60)}:${String(Math.floor((v||0)%60)).padStart(2,'0')}`;
-export function createLessonOpening({api,getPayload,onChange,onComplete,onPause,onReady=()=>{},requestTimeoutMs=90000,retryDelayMs=700}){
+export function createLessonOpening({api,getPayload,onChange,onComplete,onPause,onReady=()=>{},onError=()=>{},requestTimeoutMs=90000,retryDelayMs=700}){
   const state={phase:'idle',script:'',completed:false,error:'',elapsed:0,duration:0,readyParts:0,totalParts:0,notice:'',progressMessage:'',skipped:false,validationNote:''};
   let parts=[],currentPart=0,controller=null,version=0,pending=false,notified=false;
   const changed=()=>onChange();
@@ -58,7 +58,7 @@ export function createLessonOpening({api,getPayload,onChange,onComplete,onPause,
         if(!settled){fail('준비된 음성 파일을 재생할 수 없습니다. 이 구간만 다시 준비해 주세요.');return;}
         if(part.audio!==audio)return;
         pause();
-        releasePart(part);updateTotals();state.notice='';state.error='음성 재생에 문제가 생겼습니다. 다시 준비를 누르면 필요한 구간만 준비합니다.';state.phase='paused';changed();onPause();
+        releasePart(part);updateTotals();state.notice='';state.error='음성 재생에 문제가 생겼습니다. 다시 준비를 누르면 필요한 구간만 준비합니다.';state.phase='paused';changed();onPause();onError(state.error);
       };
       audio.ontimeupdate=()=>{
         if(index!==currentPart||part.audio!==audio)return;
@@ -82,7 +82,7 @@ export function createLessonOpening({api,getPayload,onChange,onComplete,onPause,
     catch(error){
       if(current!==version)return;
       state.phase='paused';state.error=error.name==='NotAllowedError'?'음성 수업은 준비됐습니다. 수업 이어 듣기를 눌러 재생해 주세요.':error.message;
-      changed();onPause();
+      changed();onPause();onError(state.error);
     }
   }
   async function resume(){
@@ -128,7 +128,7 @@ export function createLessonOpening({api,getPayload,onChange,onComplete,onPause,
     }catch(error){
       if(current!==version)return;
       controller?.abort();pending=false;controller=null;state.phase='paused';state.error=error.message;
-      state.notice='';changed();onPause();
+      state.notice='';changed();onPause();onError(state.error);
     }
   }
   function skip(){
@@ -138,7 +138,7 @@ export function createLessonOpening({api,getPayload,onChange,onComplete,onPause,
   function markup(){
     const busy=state.phase==='preparing',playing=state.phase==='playing',allReady=parts.length>0&&parts.every(p=>p.ready);
     const label=state.completed?(state.skipped?'대본으로 수업 확인':'음성 수업 완료'):busy?'음성 수업을 준비하고 있어요':playing?'주교사가 수업 중입니다':'주교사 음성 수업';
-    return `<section class="lesson-opening"><div class="lesson-opening-head"><div><span class="stage-overline">먼저 듣는 가상 수업</span><h3>${label}</h3></div><div class="lesson-opening-actions">${!state.completed?`<button class="secondary" type="button" data-action="toggle-play">${playing||busy?'■ 정지':allReady?'▶ 수업 이어 듣기':state.script?'▶ 음성 다시 준비':'▶ 수업 준비하기'}</button>`:''}<button type="button" class="secondary skip-feedback" data-action="skip-lesson" ${!state.script||state.completed?'disabled':''}>바로 학생 피드백보기</button></div></div><small class="lesson-voice-disclosure">AI 생성 음성 · 1.15배속</small><p class="field-help">선택한 지도안 구간을 선생님의 수업방식으로 예를 들어 진행합니다. 혹시 수업을 스킵하고 대본으로만 보고싶으시면 "바로 학생 피드백보기" 버튼을 눌러주세요.</p>${busy?`<p class="lesson-preparing" role="status">${esc(state.progressMessage)}${state.totalParts?`<span>${state.readyParts} / ${state.totalParts} 구간 준비 완료</span>`:''}</p>`:''}${state.notice?`<p class="lesson-ready" role="status">✓ ${esc(state.notice)}</p>`:''}${!state.skipped?`<div class="lesson-audio-meter"><progress id="lesson-audio-progress" max="${state.duration||180}" value="${state.elapsed}"></progress><span id="lesson-audio-time">${time(state.elapsed)} / ${allReady||state.completed?time(state.duration):'준비 중'}</span></div>`:''}${state.error?`<p class="lesson-error" role="alert">${esc(state.error)}<br>준비된 구간은 유지됩니다. 버튼을 눌러 이어서 준비할 수 있습니다.</p>`:''}${state.validationNote?`<p class="field-help">✓ ${esc(state.validationNote)}</p>`:''}${state.script?`<details class="lesson-script" ${state.completed?'':'open'}><summary>주교사 수업 대본${state.completed?' 다시 보기':''}</summary><div>${esc(state.script)}</div></details>`:'<p>대본을 준비하면 이곳에 글로도 보여드립니다.</p>'}</section>`;
+    return `<section class="lesson-opening"><div class="lesson-opening-head"><div><span class="stage-overline">먼저 듣는 가상 수업</span><h3>${label}</h3></div><div class="lesson-opening-actions">${!state.completed?`<button class="secondary" type="button" data-action="toggle-play">${playing||busy?'■ 정지':allReady?'▶ 수업 이어 듣기':state.script?'▶ 음성 다시 준비':'▶ 수업 준비하기'}</button>`:''}<button type="button" class="secondary skip-feedback" data-action="skip-lesson" ${!state.script||state.completed?'disabled':''}>바로 학생 피드백보기</button></div></div><small class="lesson-voice-disclosure">AI 생성 음성 · 1.15배속</small><p class="field-help">선택한 지도안 구간을 선생님의 수업방식으로 예를 들어 진행합니다. 혹시 수업을 스킵하고 대본으로만 보고싶으시면 "바로 학생 피드백보기" 버튼을 눌러주세요.</p>${busy?`<p class="lesson-preparing" role="status">${esc(state.progressMessage)}${state.totalParts?`<span>${state.readyParts} / ${state.totalParts} 구간 준비 완료</span>`:''}</p>`:''}${state.notice?`<p class="lesson-ready" role="status">✓ ${esc(state.notice)}</p>`:''}${!state.skipped?`<div class="lesson-audio-meter"><progress id="lesson-audio-progress" max="${state.duration||180}" value="${state.elapsed}"></progress><span id="lesson-audio-time">${time(state.elapsed)} / ${allReady||state.completed?time(state.duration):'준비 중'}</span></div>`:''}${state.error?`<p class="lesson-error" role="alert">${esc(state.error)}<br>준비된 구간은 유지됩니다. 버튼을 눌러 이어서 준비할 수 있습니다.</p>`:''}${state.validationNote?`<p class="field-help">${esc(state.validationNote)}</p>`:''}${state.script?`<details class="lesson-script" ${state.completed?'':'open'}><summary>주교사 수업 대본${state.completed?' 다시 보기':''}</summary><div>${esc(state.script)}</div></details>`:'<p>대본을 준비하면 이곳에 글로도 보여드립니다.</p>'}</section>`;
   }
   return {state,resume,pause,reset,skip,markup,dispose:reset};
 }

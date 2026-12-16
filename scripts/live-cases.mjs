@@ -18,5 +18,5 @@ assert.ok(discussion.hasRevision&&discussion.candidateRevision.length>20);
 console.log(JSON.stringify({stage:'discussion',hasRevision:discussion.hasRevision,references:discussion.caseReferences.length}));
 const approved=[{title:proposal.title,revision:discussion.candidateRevision,caseReferences:discussion.caseReferences.length?discussion.caseReferences:proposal.caseReferences}];
 const final=await call('final',{plan,context,feedback,approved,students:[],transcript:[]});
-assert.ok(final.caseReferences.length);assert.ok(final.revisedPlan.includes('승인한 제안에서 참고한 초등 수업사례'));
+assert.ok(final.caseReferences.length);assert.ok(final.revisedPlan.includes('수정에 참고한 초등 우수 수업사례'));
 console.log(JSON.stringify({stage:'final',references:final.caseReferences.length,formatted:!!final.formatted,changes:final.changeLog.length}));

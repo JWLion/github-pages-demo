@@ -37,14 +37,16 @@ export function checklistIssues(result,anchors){
   }
   return issues;
 }
-// Called only after the independent review gate accepts the entire assessment.
-export function checklistResult(result,anchors){
-  const issues=checklistIssues(result,anchors);if(issues.length)throw Error(issues.join(' '));
-  const findings=result.assessments.filter(r=>['needs_revision','needs_confirmation'].includes(r.status)).sort((a,b)=>b.priority-a.priority||a.criterionId-b.criterionId).slice(0,5).map(r=>({
-    ...r,questions:r.questions.map(q=>q.trim()),criterion:CHECKLIST_CRITERIA.find(c=>c.id===r.criterionId),
-    quotes:[...new Set(r.sourceIds)].slice(0,2).map(id=>anchors.find(a=>a.id===id).text)
+// Preserve real criteria and source anchors even when the retry cap is reached.
+export function checklistResult(result,anchors,{allowUnverified=false}={}){
+  const issues=checklistIssues(result,anchors);if(issues.length&&!allowUnverified)throw Error(issues.join(' '));
+  const seen=new Set();
+  const rows=(Array.isArray(result?.assessments)?result.assessments:[]).filter(r=>{if(!CHECKLIST_CRITERIA.some(c=>c.id===r.criterionId)||seen.has(r.criterionId))return false;seen.add(r.criterionId);return true;});
+  const findings=rows.filter(r=>['needs_revision','needs_confirmation'].includes(r.status)).sort((a,b)=>b.priority-a.priority||a.criterionId-b.criterionId).slice(0,5).map(r=>({
+    ...r,questions:(Array.isArray(r.questions)?r.questions:[]).filter(q=>typeof q==='string'&&q.trim()).slice(0,2).map(q=>q.trim()),criterion:CHECKLIST_CRITERIA.find(c=>c.id===r.criterionId),
+    quotes:[...new Set(r.sourceIds||[])].map(id=>anchors.find(a=>a.id===id)?.text).filter(Boolean).slice(0,2)
   }));
-  return {findings,checkedCount:15,source:CHECKLIST_SOURCE,verification:{checked:true}};
+  return {findings,checkedCount:rows.length,source:CHECKLIST_SOURCE,verification:{checked:!allowUnverified,thresholdReached:allowUnverified}};
 }
 // Advisory context only: helps resolve “검토 기준 7을 반영” without treating
 // every AI finding as an approved teacher request. Source quotes stay exact.

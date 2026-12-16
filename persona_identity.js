@@ -9,6 +9,10 @@ export function newPersona(existing=[]){
   const name=available[Math.floor(Math.random()*available.length)]||`가상 학생 ${existing.length+1}`;
   return {id:crypto.randomUUID(),name,keywords:[],description:''};
 }
+export function defaultStudentPersonas(){
+  const first=newPersona();
+  return ensureChallengingPersona([first,newPersona([first])]);
+}
 export function ensurePersonaNames(personas=[]){
   const result=[];
   for(const persona of personas)result.push({...persona,name:persona.name||persona.traits?.name||newPersona([...personas.filter(p=>p.name||p.traits?.name),...result]).name});

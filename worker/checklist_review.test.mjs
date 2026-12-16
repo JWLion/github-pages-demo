@@ -62,10 +62,10 @@ test('checklist generation repairs invalid evidence before returning independent
   };
   try{const response=await call({plan,transcript:[{text:'Invented lesson'}],revisedPlan:'Not the original'});assert.equal(response.status,200);const result=await response.json();assert.equal(result.findings.length,5);assert.equal(result.verification.checked,true);assert.equal(generations,2);assert.equal(reviews,2);}finally{globalThis.fetch=old;}
 });
-test('unapproved checklist text never reaches the display even after three attempts',async()=>{
+test('checklist returns review warnings after three regenerations',async()=>{
   const old=globalThis.fetch;let reviews=0;
   globalThis.fetch=async(_,options)=>{const p=JSON.parse(options.body);if(p.text.format.name==='checklist')return output(assessment());reviews++;return output({...ok,approved:false,grounded:false,issues:['문서에 없는 판단입니다.']});};
-  try{const response=await call({plan});assert.equal(response.status,400);const result=await response.json();assert.equal(result.findings,undefined);assert.equal(result.verification,undefined);assert.equal(reviews,3);}finally{globalThis.fetch=old;}
+  try{const response=await call({plan});assert.equal(response.status,200);const result=await response.json();assert.equal(result.findings.length,5);assert.equal(result.verification.checked,false);assert.equal(result.verification.thresholdReached,true);assert.ok(result.reviewWarnings.length);assert.equal(reviews,4);}finally{globalThis.fetch=old;}
 });
 test('question defects are repaired by local and independent validation before display',async()=>{
   const old=globalThis.fetch;let generations=0,reviews=0;
