@@ -35,6 +35,9 @@ const assets = new Map([
   ['/lesson_scenes.js', 'text/javascript; charset=utf-8'],
   ['/simulation_view.js', 'text/javascript; charset=utf-8'],
   ['/checklist_stage.js', 'text/javascript; charset=utf-8'],
+  ['/feedback_form.js', 'text/javascript; charset=utf-8'],
+  ['/feedback_voice.js', 'text/javascript; charset=utf-8'],
+  ['/final_review.js', 'text/javascript; charset=utf-8'],
   ['/plan_highlight.js', 'text/javascript; charset=utf-8'],
   ['/proposal_stage.js', 'text/javascript; charset=utf-8']
 ]);

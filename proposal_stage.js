@@ -27,11 +27,11 @@ export function renderProposalStage(state) {
       </article>`;
     }).join('')}
   </div>
-  <section class="proposal-discussion" aria-label="제안 내용 토론하기">
+  ${selected?`<section class="proposal-discussion" aria-label="제안 내용 토론하기">
     <div class="discussion-heading"><div><h3>제안 내용 토론하기</h3><p>${selected ? `선택한 제안 · ${esc(selected.title)}` : '위에서 제안을 선택해 주세요.'}</p></div><span>AI와 구체화</span></div>
     <div class="discussion-messages" aria-live="polite">${history.length ? history.map(message => `<div class="discussion-message ${message.role === 'teacher' ? 'teacher' : 'assistant'}"><strong>${message.role === 'teacher' ? '교사' : 'AI'}</strong><p>${esc(message.text)}</p>${renderCaseReferences(message.caseReferences,'토론에서 참고한 사례')}</div>`).join('') : '<p class="discussion-empty">예: “이 사례를 우리 학년과 기기 환경에 맞추려면 어떻게 바꾸면 좋을까요?”</p>'}${state.discussionBusy ? '<p class="discussion-wait">답변을 만들고 있습니다…</p>' : ''}</div>
     ${pending ? `<div class="discussion-confirm"><strong>본 내용을 안건에 반영할까요?</strong><p>${esc(pending)}</p><div><button type="button" class="secondary" data-action="dismiss-discussion">나중에</button><button type="button" class="primary inline" data-action="apply-discussion">제안에 반영</button></div></div>` : ''}
     <div class="discussion-input-row"><input id="proposal-question" class="chat-input" aria-label="선택한 제안에 대해 질문하기" placeholder="사례나 세부 내용을 질문해 보세요" value="${esc(state.discussionDrafts?.[selectedId] || '')}" ${state.discussionBusy || !selected ? 'disabled' : ''}><button type="button" data-action="send-discussion" ${state.discussionBusy || !selected ? 'disabled' : ''} aria-label="질문 보내기">↗</button></div>
-  </section>
+  </section>`:''}
   <div class="panel-footer"><button class="text-button" type="button" data-action="back-feedback">← 피드백 수정</button><button class="primary next-step" type="button" data-action="make-final">최종 AI 융합수업 지도안 만들기 →</button></div>`;
 }

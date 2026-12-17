@@ -14,5 +14,5 @@ test('PDF fallback preserves text and missing layout content; filenames are safe
 
 test('PDF retains unresolved validation notes when a threshold result is downloaded',()=>{
   const json=JSON.stringify(buildFinalPdf({revisedPlan:SAMPLE_PLAN,reviewWarnings:['전개 단계의 시간 배분을 확인해 주세요.']}));
-  assert.match(json,/최대 3회 재생성/);assert.match(json,/전개 단계의 시간 배분/);
+  assert.match(json,/사용 전에 선생님이 확인해 주세요/);assert.match(json,/전개 단계의 시간 배분/);assert.doesNotMatch(json,/최대 3회 재생성/);
 });
