@@ -1,6 +1,7 @@
 import {CONTEXT_SECTIONS,scopedContextResult} from '../context_sections.js';
 import { groundDraftLayout } from './source_grounding.js';
 import {preservePlanContent} from '../plan_content.js';
+import {EXECUTION_GUIDE_FIELDS,executionGuideIssues,executionGuideEntries,executionGuideMarkdown} from '../execution_guide.js';
 import { curriculumTeachers, retrieveCurriculum, selectedSubjects, SUBJECTS } from './curriculum.js';
 import { groundContextResult } from './context_grounding.js';
 import {PERSONA_CRITERIA,PERSONA_FIELDS,cleanTraits,missingPersonaQuestions,PERSONA_SIMULATION_RULES} from '../persona_profile.js';
@@ -53,7 +54,7 @@ const schemas = {
   voice:obj({ points:arr(obj({ text:string, sourceQuote:string })) }),
   feedback:obj({ summary:string, proposals:arr(obj({ id:string, title:string, reason:string, expectedEffect:string, revision:string,caseReferences:arr(caseReferenceSchema) })) }),
   discussion:obj({ reply:string, hasRevision:boolean, candidateRevision:string,caseReferences:arr(caseReferenceSchema) }),
-  final:obj({ caseReferences:arr(obj({...caseReferenceSchema.properties,planQuote:string})), title:string, revisedPlan:string, changeLog:arr(string), sessionExamples:arr(obj({ session:string, example:string, teachingUse:string })), studentOpinions:arr(obj({ studentId:string, name:string, bullets:arr(string) })) })
+  final:obj({ caseReferences:arr(obj({...caseReferenceSchema.properties,planQuote:string})), title:string, revisedPlan:string, changeLog:arr(string), sessionExamples:arr(obj({ session:string, example:string, teachingUse:string })), executionGuide:arr(obj({session:string,...Object.fromEntries(Object.keys(EXECUTION_GUIDE_FIELDS).map(key=>[key,string]))})), studentOpinions:arr(obj({ studentId:string, name:string, bullets:arr(string) })) })
 };
 function noteReviewFallback(env,{operation,issues=[]}){env.reviewWarnings?.push(...issues.map(issue=>operation+': '+issue));}
 function reviewedResult(env,result){
@@ -448,7 +449,7 @@ async function handleRoute(env, route, body, signal) {
       const review=await agent(env,'finalReview','독립적인 최종 AI 융합수업 지도안 검증 에이전트입니다. 먼저 모든 요청이 서로 양립 가능한지 확인하세요. 같은 수업 시간을 동시에 정확히 40분과 50분으로 요구하는 등 양립할 수 없는 요청을 임의로 하나 선택하거나 두 대안으로 바꿔서 충족했다고 판정하지 마세요. 원문 충실성(grounded), 모든 요청의 완전한 반영(complete), 요청 사이와 결과 내부의 일관성(consistent)을 각각 판단하고 하나라도 실패하면 approved=false와 구체적인 issues를 반환하세요. 모든 checks에는 실제 판정 이유를 반드시 적으세요. issues와 reason은 교사가 읽을 수 있는 한국어로, 어느 활동에서 무엇을 확인하면 되는지 구체적으로 작성하세요. 영문 필드명, request id, true/false 같은 내부 표기 대신 수업의 실제 문구·차시·시간을 사용하세요. requirements의 모든 id를 빠짐없이 검사하세요. 각 요청의 세부 조건까지 결과 본문이나 차시별 사례에 실제 반영됐는지 확인하고 checks에 반환하세요. evidence는 결과 본문을 그대로 나눈 문구와 id입니다. reflected이면 evidenceIds에 해당 요청을 충족하는 실제 문구의 id를 하나 이상 선택하세요. 반영 근거를 새로 작성하지 마세요. changeLog에 반영했다고 쓰거나 반영 의도가 있다는 것만으로는 인정하지 마세요. 시간 유지 요청은 각 단계 시간의 합계까지 검산하고, 정리 10분 중 2분 활동처럼 단계 안에 포함된 시간은 그 단계 총시간에 더하거나 빼지 마세요. 요청에서 단계 시간을 명시했다면 전체 합계만 맞추고 해당 단계 시간을 바꾸는 것도 오류입니다. 누락은 missing, 양립 불가 요청은 conflict입니다. 단순 감상·인사로 수정 요청이 전혀 아닌 교사 피드백 문장만 not_applicable입니다. 승인 제안과 교사 원칙은 반드시 검토 대상입니다. changeLog, sessionExamples, studentOpinions도 빠짐없이 검토하세요. 학생 의견은 실제 발화의 뜻과 대상이 맞아야 하며, 발화가 없을 때는 페르소나 기반 예상임을 명시해야 합니다. 요약에 없는 요구나 가공된 학생 의견을 넣으면 issues로 지적하세요. 원본 목표·시간·도구의 근거, 승인하지 않은 변경도 issues로 검토하되 더 좋은 아이디어가 있다는 이유로 문제를 만들지 마세요. 없는 자원을 보유한 것처럼 만들지 마세요. caseReferences의 인용과 application이 lessonCases 및 실제 수정본과 맞는지도 검토하세요. 승인된 요청을 구체화하는 범위의 사례 활용은 허용하지만 새로운 승인으로 해석하지 마세요.'+FINAL_ENRICHMENT_REVIEW_INSTRUCTION,{originalPlan:plan,context,requirements,approved,students,transcript,checklistReview,lessonCases,enrichmentTargets,result,evidence:finalEvidence(result),planEvidence:finalPlanEvidence(result)},6000,signal);
       checks=checkCoverage(review,requirements,result);
       enrichment=enrichmentCoverage(review,enrichmentTargets,result,lessonCases);caseUse=review.caseUse;
-      review.issues=[...(Array.isArray(review.issues)?review.issues:['검증 문제 목록이 없습니다.']),...explicitTimingIssues(result,requirements),...enrichment.issues];
+      review.issues=[...(Array.isArray(review.issues)?review.issues:['검증 문제 목록이 없습니다.']),...explicitTimingIssues(result,requirements),...enrichment.issues,...executionGuideIssues(result)];
       if(!acceptedReview(review)&&!review.issues.length)review.issues.push('완전성·근거·요청 간 일관성 검증을 통과하지 못했습니다. 모든 요청과 원문을 다시 대조하세요.');
       if(acceptedReview(review)&&Array.isArray(review.checks)&&checks.every(c=>c.reflected||c.notApplicable))break;
       if(pass===MAX_GENERATION_ATTEMPTS-1){noteReviewFallback(env,{operation:'최종 지도안',issues:[...(review.issues||[]),...checks.filter(c=>!c.reflected&&!c.notApplicable).map(c=>c.text+' ('+c.reason+')')]});break;}
@@ -465,10 +466,11 @@ async function handleRoute(env, route, body, signal) {
       const last = [...transcript].reverse().find(turn => turn.studentId === student.id);
       return { studentId:student.id, name:student.name, bullets:found?.bullets?.length ? found.bullets.slice(0, 4) : [last ? `시뮬레이션 발화: ${last.text}` : '시뮬레이션에서 구체적인 요구가 확인되지 않았습니다.'] };
     });
-    const appendix = ['## 차시별 소개 사례', ...sessionExamples.map(item => `### ${item.session}\n- 구체적인 사례: ${item.example}\n- 수업에서 활용: ${item.teachingUse}`), '## 학생들의 예상 의견', ...studentOpinions.map(item => `### ${item.name}\n${item.bullets.map(text => `- ${text}`).join('\n')}`)].join('\n\n');
+    const executionGuide=executionGuideEntries(result);
+    const appendix = ['## 차시별 소개 사례', ...sessionExamples.map(item => `### ${item.session}\n- 구체적인 사례: ${item.example}\n- 수업에서 활용: ${item.teachingUse}`), executionGuideMarkdown({executionGuide}), '## 학생들의 예상 의견', ...studentOpinions.map(item => `### ${item.name}\n${item.bullets.map(text => `- ${text}`).join('\n')}`)].filter(Boolean).join('\n\n');
     const finalReferences=groundFinalCaseReferences(result.caseReferences,lessonCases,result);
     const sourceAppendix=finalReferences.length?'\n\n## 수정에 참고한 초등 우수 수업사례\n\n'+finalReferences.map(r=>`- ${r.title} · ${r.file} · ${r.location}\n  - 참고 문구: ${r.sourceQuote}\n  - 적용한 방법: ${r.application}`).join('\n\n'):'';
-    return { ...result, corePlan, revisedPlan:`${corePlan}\n\n${appendix}${sourceAppendix}`, formatted, sessionExamples, studentOpinions,caseReferences:finalReferences,validation };
+    return { ...result, corePlan, revisedPlan:`${corePlan}\n\n${appendix}${sourceAppendix}`, formatted, sessionExamples, executionGuide, studentOpinions,caseReferences:finalReferences,validation };
   }
   throw new Error('지원하지 않는 요청입니다.');
 }

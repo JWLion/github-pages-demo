@@ -1,3 +1,4 @@
+import {EXECUTION_GUIDE_FIELDS} from '../execution_guide.js';
 export const compact=value=>String(value||'').replace(/\s+/g,'');
 const toolPattern=/태블릿|태블렛|노트북|컴퓨터|크롬북|스마트폰|패들렛|캔바|유튜브|구글|챗GPT|ChatGPT|프로젝터|전자칠판|활동지|학습지|색연필|색종이|가위|온도계|현미경|실험키트|티처블\s*머신|엔트리/gi;
 const digital=/태블릿|태블렛|노트북|컴퓨터|크롬북|스마트폰|패들렛|캔바|유튜브|구글|챗GPT|ChatGPT|프로젝터|전자칠판|티처블|엔트리/i;
@@ -22,7 +23,7 @@ export function revisionRequirements(feedback,approved=[],priorities=''){
   return requests;
 }
 export function finalEvidence(result){
-  const lines=[...String(result.revisedPlan||'').split(/\n+/),...(result.sessionExamples||[]).flatMap(e=>[e.example,e.teachingUse])].map(s=>String(s||'').trim()).filter(s=>compact(s).length>=4);
+  const lines=[...String(result.revisedPlan||'').split(/\n+/),...(result.sessionExamples||[]).flatMap(e=>[e.example,e.teachingUse]),...(result.executionGuide||[]).flatMap(e=>Object.keys(EXECUTION_GUIDE_FIELDS).map(key=>e[key]))].map(s=>String(s||'').trim()).filter(s=>compact(s).length>=4);
   return [...new Set(lines)].map((text,i)=>({id:`e${i+1}`,text}));
 }
 const totalMinutes=text=>String(text||'').match(/(?:전체|총)\s*(?:수업\s*)?시간(?:을|은|이|:|：|\s)*(?:정확히\s*)?(\d+)\s*분/);
@@ -49,8 +50,8 @@ export function explicitTimingIssues(result,requirements){
   return issues;
 }
 export function checkCoverage(review,requirements,result){
-  const target=compact(result.revisedPlan+'\n'+(result.sessionExamples||[]).map(e=>e.example+' '+e.teachingUse).join('\n'));
   const evidence=finalEvidence(result);
+  const target=compact(evidence.map(e=>e.text).join('\n'));
   return requirements.map(r=>{
     const check=review.checks?.find(c=>c.requestId===r.id);
     const quotes=Array.isArray(check?.evidenceIds)?check.evidenceIds.map(id=>evidence.find(e=>e.id===id)?.text):[];

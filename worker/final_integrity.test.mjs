@@ -1,3 +1,4 @@
+import {executionGuideFixture} from './review_fixture.mjs';
 import {approvedEnrichmentReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,7 +34,7 @@ test('threshold output does not claim passed validation despite per-request chec
     let drafts=0,reviews=0;
     globalThis.fetch=async(_,options)=>{
       const p=JSON.parse(options.body),data=JSON.parse(p.input);
-      if(p.text.format.name==='final'){drafts++;return output({title:'두 컵 관찰',revisedPlan:plan,changeLog:[],sessionExamples:[],studentOpinions:[]});}
+      if(p.text.format.name==='final'){drafts++;return output({title:'두 컵 관찰',revisedPlan:plan,changeLog:[],executionGuide:executionGuideFixture,sessionExamples:[],studentOpinions:[]});}
       if(p.text.format.name==='layout')return output({title:'수업',identity:{},objectives:[],evaluation:[],flow:[],notes:[]});if(p.text.format.name==='outputReview')return output(accepted);assert.equal(p.text.format.name,'finalReview');reviews++;
       return output({...verdict,...approvedEnrichmentReview(data),checks:data.requirements.map(r=>({requestId:r.id,status:'reflected',evidenceIds:[data.evidence.find(e=>e.text.includes('40분')).id],reason:verdict.emptyReason?'':'전체 수업 시간 문구가 있음'}))});
     };

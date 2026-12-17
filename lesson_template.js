@@ -1,3 +1,4 @@
+import {renderExecutionGuide} from './execution_guide.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
 const empty = value => String(value ?? '').trim() ? esc(value) : '&nbsp;';
 
@@ -39,7 +40,7 @@ export function renderLessonTemplate(layout, highlight = empty, extras = null) {
   const objectives = Array.isArray(layout?.objectives) && layout.objectives.length ? layout.objectives : [{ label:'성취기준', text:'' }, { label:'인공지능 관련 내용', text:'' }, { label:'교과+AI융합', text:'' }];
   const evaluation = Array.isArray(layout?.evaluation) && layout.evaluation.length ? layout.evaluation : [{ criterion:'', high:'', middle:'', low:'' }];
   const flow = Array.isArray(layout?.flow) && layout.flow.length ? layout.flow : [{ label:'', duration:'', steps:[{ stage:'', content:'', tool:'' }] }];
-  const notes = Array.isArray(layout?.notes) ? layout.notes : [];
+  const notes = (Array.isArray(layout?.notes) ? layout.notes : []).map(note=>extras&&/^수업\s*실행\s*상세$/.test(note.heading)?{...note,heading:'수업 구성 보충'}:note);
   const sessionExamples = Array.isArray(extras?.sessionExamples) ? extras.sessionExamples : null;
   const studentOpinions = Array.isArray(extras?.studentOpinions) ? extras.studentOpinions : null;
   return `<div class="lesson-template">
@@ -68,6 +69,7 @@ export function renderLessonTemplate(layout, highlight = empty, extras = null) {
     }).join('')}
     ${sessionExamples ? `<div class="template-examples"><div class="template-band">차시별 소개 사례</div><table class="template-table"><colgroup><col style="width:20%"><col style="width:42%"><col style="width:38%"></colgroup><thead><tr><th>차시</th><th>구체적인 사례</th><th>수업에서 활용</th></tr></thead><tbody>${sessionExamples.length ? sessionExamples.map(item => `<tr><th>${cell(item.session)}</th><td>${cell(item.example)}</td><td>${cell(item.teachingUse)}</td></tr>`).join('') : '<tr><td colspan="3">차시별 사례를 생성하지 못했습니다.</td></tr>'}</tbody></table></div>` : ''}
     <div class="template-notes"><h4>정교화 결과</h4>${notes.length ? notes.map(note => `<section><h5>${esc(note.heading)}</h5>${(note.paragraphs || []).map(text => `<p>${cell(text)}</p>`).join('')}${note.items?.length ? `<ul>${note.items.map(text => `<li>${cell(text)}</li>`).join('')}</ul>` : ''}</section>`).join('') : '<p class="template-empty">기록된 내용이 없습니다.</p>'}</div>
+    ${extras?renderExecutionGuide(extras):''}
     ${studentOpinions ? `<section class="template-student-opinions"><h4>학생들의 예상 의견</h4><p class="template-opinion-intro">시뮬레이션에 등장한 가상 학생의 발화와 페르소나를 바탕으로 정리했습니다.</p>${studentOpinions.length ? studentOpinions.map(item => `<div class="template-opinion-card"><h5>${esc(item.name)}</h5><ul>${(item.bullets || []).map(bullet => `<li>${cell(bullet)}</li>`).join('')}</ul></div>`).join('') : '<p class="template-empty">표시할 학생 의견이 없습니다.</p>'}</section>` : ''}
   </div>`;
 }

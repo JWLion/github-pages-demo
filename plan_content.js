@@ -18,5 +18,5 @@ export function remainingPlanLines(source,layout){
 export function preservePlanContent(source,layout){
   const missing=remainingPlanLines(source,layout);
   if(!missing.length)return layout;
-  return {...layout,notes:[...(layout.notes||[]),{heading:'수업 실행 상세',paragraphs:missing,items:[]}]};
+  return {...layout,notes:[...(layout.notes||[]),{heading:'수업 구성 보충',paragraphs:missing,items:[]}]};
 }

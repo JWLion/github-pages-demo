@@ -1,5 +1,5 @@
 import {fallbackLessonTemplate} from './lesson_template.js';
-import {finalReviewNotes} from './final_review.js';
+import {EXECUTION_GUIDE_TITLE,EXECUTION_GUIDE_FIELDS,executionGuideEntries} from './execution_guide.js';
 
 import {remainingPlanLines} from './plan_content.js';
 export {remainingPlanLines} from './plan_content.js';
@@ -34,7 +34,7 @@ export function buildFinalPdf(final){
     if(rows.length)content.push(table([56,44,'*',72],[['차시 · 시간','단계','수업 내용','활용 도구'].map(t=>cell(t,true)),...rows],1));
   }}
   if(layout.notes?.length){content.push(section('정교화 결과'));for(const note of layout.notes){
-    if(note.heading)content.push({text:note.heading,bold:true,margin:[0,7,0,5]});
+    if(note.heading)content.push({text:/^수업\s*실행\s*상세$/.test(note.heading)?'수업 구성 보충':note.heading,bold:true,margin:[0,7,0,5]});
     for(const p of note.paragraphs||[])content.push({text:text(p),margin:[0,0,0,7]});
     if(note.items?.length)content.push({ul:note.items.map(text),margin:[0,0,0,10]});
   }}
@@ -43,12 +43,15 @@ export function buildFinalPdf(final){
   if(remaining.length)content.push(section('AI 융합수업 지도안 추가 내용'),...remaining.map(line=>({text:line.replace(/^#{1,6}\s+/,''),margin:[0,0,0,7]})));
   if(final.sessionExamples?.length)content.push(section('차시별 소개 사례'),table([60,'*','*'],[
     ['차시','구체적인 사례','수업에서 활용'].map(t=>cell(t,true)),...final.sessionExamples.map(e=>[e.session,e.example,e.teachingUse].map(v=>cell(v)))],1));
+  const executionGuide=executionGuideEntries(final);
+  if(executionGuide.length){content.push(section(EXECUTION_GUIDE_TITLE),{text:'수업 맥락에 맞게 활용할 수 있는 추천 예시입니다. 학생 반응은 실제 관찰 결과가 아닌 예상 예시입니다.',margin:[0,0,0,8]});for(const item of executionGuide){
+    content.push({text:item.session,bold:true,color:'#275E46',margin:[0,10,0,6]});
+    for(const [key,label] of Object.entries(EXECUTION_GUIDE_FIELDS))if(item[key])content.push({text:[{text:label+'\n',bold:true},item[key]],margin:[0,0,0,8]});
+  }}
   if(final.studentOpinions?.length){content.push(section('학생들의 예상 의견'));for(const student of final.studentOpinions){
     content.push({text:student.name,bold:true,color:'#275E46',margin:[0,8,0,5]});
     if(student.bullets?.length)content.push({ul:student.bullets.map(text),margin:[0,0,0,10]});
   }}
-  const reviewNotes=finalReviewNotes(final);
-  if(reviewNotes.length)content.push(section('사용 전에 선생님이 확인해 주세요'),{text:'다음은 AI가 확인을 마치지 못한 부분입니다. 각 내용과 확인 방법을 살펴봐 주세요.',margin:[0,0,0,7]},...reviewNotes.map(n=>({text:[{text:n.title+'\n',bold:true},n.detail+'\n'+n.action],margin:[0,0,0,10]})));
   if(final.caseReferences?.length){content.push(section('수정에 참고한 초등 우수 수업사례'));for(const r of final.caseReferences){
     content.push({text:r.title||r.file,bold:true,margin:[0,10,0,4]},
       {text:[r.file,r.location].filter(Boolean).join(' · '),color:'#52677A',fontSize:8.5,margin:[0,0,0,5]},

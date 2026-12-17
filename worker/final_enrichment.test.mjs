@@ -1,3 +1,4 @@
+import {executionGuideFixture} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import corpus from './case_data.js';
@@ -57,7 +58,7 @@ test('final citations require a real source quote and application in the actual 
   for(const invalid of [{...ref,sourceId:'fake'},{...ref,sourceQuote:'자료에는 없는 인용을 만들어서 붙였습니다.'},{...ref,planQuote:'최종 지도안에 없는 활동을 했다고 주장합니다.'},{...ref,application:''}]){
     assert.deepEqual(groundFinalCaseReferences([invalid],[s],{revisedPlan:revised}),[]);
   }
-  assert.deepEqual(groundFinalCaseReferences([ref],[s],{revisedPlan:plan,sessionExamples:[{example:rich}],changeLog:[rich]}),[]);
+  assert.deepEqual(groundFinalCaseReferences([ref],[s],{revisedPlan:plan,executionGuide:executionGuideFixture,sessionExamples:[{example:rich}],changeLog:[rich]}),[]);
 });
 
 test('an approved verdict cannot bypass missing lesson evidence or a false source-use claim',()=>{
@@ -87,7 +88,7 @@ test('final generation repairs vague RAG usage, rechecks concrete body evidence 
       drafts++;assert.ok(data.lessonCases.length);assert.equal(data.enrichmentTargets[0].label,'1차시');
       source=data.lessonCases[0];
       if(drafts===2){assert.match(data.issues.join(' '),/발문|구체/);assert.ok(data.lessonCases.some(s=>s.id===source.id));}
-      return output({title:'AI 분리배출 도우미',revisedPlan:drafts===1?plan:revised,changeLog:['분류 기준 설명에 짝 대화와 도움 발문을 구체화함'],sessionExamples:[{session:'1차시',example:'수업용 가상 예시: 같은 모양의 병 두 개에서 라벨 차이를 비교한다.',teachingUse:rich}],studentOpinions:[],caseReferences:drafts===1?[]:[{sourceId:source.id,sourceQuote:source.text.slice(0,80),application:'1차시 전개에서 비교할 특징과 이유를 짝에게 설명하도록 적용함.',planQuote:rich}]});
+      return output({title:'AI 분리배출 도우미',revisedPlan:drafts===1?plan:revised,changeLog:['분류 기준 설명에 짝 대화와 도움 발문을 구체화함'],executionGuide:executionGuideFixture,sessionExamples:[{session:'1차시',example:'수업용 가상 예시: 같은 모양의 병 두 개에서 라벨 차이를 비교한다.',teachingUse:rich}],studentOpinions:[],caseReferences:drafts===1?[]:[{sourceId:source.id,sourceQuote:source.text.slice(0,80),application:'1차시 전개에서 비교할 특징과 이유를 짝에게 설명하도록 적용함.',planQuote:rich}]});
     }
     if(name==='finalReview'){
       reviews++;
@@ -112,7 +113,7 @@ test('three failed repairs return the last usable draft without ungrounded citat
     const p=JSON.parse(options.body),data=JSON.parse(p.input),name=p.text.format.name;
     if(name==='final'){
       drafts++;const s=data.lessonCases[0];
-      return output({title:'분류',revisedPlan:plan,caseReferences:[{sourceId:s.id,sourceQuote:s.text.slice(0,80),application:'실제로 반영하지 않은 내용',planQuote:rich}],sessionExamples:[],studentOpinions:[],changeLog:[]});
+      return output({title:'분류',revisedPlan:plan,caseReferences:[{sourceId:s.id,sourceQuote:s.text.slice(0,80),application:'실제로 반영하지 않은 내용',planQuote:rich}],executionGuide:executionGuideFixture,sessionExamples:[],studentOpinions:[],changeLog:[]});
     }
     if(name==='finalReview')return output({...verdict,enrichmentChecks:data.enrichmentTargets.map(t=>({targetId:t.id,status:'enriched',evidenceIds:[data.planEvidence[0].id],reason:'검토했음'})),caseUse:{status:'applied',reason:'인용이 있음'}});
     if(name==='layout')return output({identity:{},objectives:[],evaluation:[],flow:[],notes:[]});

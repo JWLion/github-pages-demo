@@ -28,7 +28,7 @@ import {BIG_FIVE_LEVELS} from './persona_big_five.js';
 import {emptyChecklist,renderChecklistPanel} from './checklist_stage.js';
 import {pointFeedback,setPointFeedback,setAllFeedbackClear,collectTeacherFeedback,voiceButton,voiceStatus} from './feedback_form.js';
 import {createFeedbackVoice} from './feedback_voice.js';
-import {renderFinalReview,teacherReviewText} from './final_review.js';
+import {teacherReviewText} from './final_review.js';
 import {formattedQuoteRange} from './plan_highlight.js';
 
 const state = {
@@ -272,6 +272,7 @@ function renderPlanText() {
   const display = layout?.identity ? layout : fallbackLessonTemplate(showingAfter ? (state.final?.corePlan || content) : content, showingAfter ? title : '');
   node.innerHTML = renderLessonTemplate(display, value => highlighted(value, quote, state.stage===4), showingAfter ? {
     sessionExamples:state.final?.sessionExamples || [],
+    executionGuide:state.final?.executionGuide || [],
     studentOpinions:state.final?.studentOpinions || []
   } : null);
   node.querySelector('mark')?.scrollIntoView({ block:'center' });
@@ -360,7 +361,7 @@ function feedbackStage() {
 
 function finalStage() {
   const changes = state.final?.changeLog || [];
-  return `<div class="stage-scroll"><div class="stage-overline">STEP 06 · COMPLETE</div><h2 class="stage-heading">AI 융합수업 지도안이 완성됐어요</h2><p class="stage-desc">왼쪽 After에서 차시별 소개 사례와 학생들의 예상 의견을 확인하세요. Before와 오가며 비교하거나 수정본을 내려받을 수 있습니다.</p><div class="complete-banner"><span class="big-check">✓</span><div><h3>${state.final?.validation?.thresholdReached?'수정본 생성 완료 · 최종 확인 필요':'교사 승인 내용 반영 완료'}</h3><p>${state.final?.validation?.thresholdReached?'남은 검토 의견과 지도안을 함께 확인해 주세요.':'선택한 수정안을 원본 AI 융합수업 지도안에 반영했습니다.'}</p></div></div><div class="form-section"><h3><span class="section-number">✓</span> 이번에 반영한 변경</h3>${changes.length ? `<ol class="change-list">${changes.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : '<p class="empty-note">반영된 변경이 없습니다. 왼쪽 탭에서 원본을 확인할 수 있습니다.</p>'}</div>${renderFinalReview(state.final)}${state.final?.validation?.checked?`<details class="final-validation"><summary>✓ 요청 반영 검토 완료 · ${state.final.validation.checks.length}개 항목</summary>${state.final.validation.checks.map(c=>`<p><b>${esc(c.text)}</b><br>${esc(c.evidenceQuote||teacherReviewText(c.reason))}</p>`).join('')}<p>누락 수정 ${state.final.validation.repairCount}회</p></details>`:''}${renderCaseReferences(state.final?.caseReferences,'수정에 참고한 초등 우수 수업사례')}</div><div class="panel-footer"><button class="text-button" type="button" data-action="back-proposals">← 제안 다시 확인</button><button class="primary" type="button" data-action="download">최종 수정본 PDF 다운로드 ↓</button></div>`;
+  return `<div class="stage-scroll"><div class="stage-overline">STEP 06 · COMPLETE</div><h2 class="stage-heading">AI 융합수업 지도안이 완성됐어요</h2><p class="stage-desc">왼쪽 After에서 차시별 소개 사례, 수업 실행 상세 (추천 예시), 학생들의 예상 의견을 확인하세요. Before와 오가며 비교하거나 수정본을 내려받을 수 있습니다.</p><div class="complete-banner"><span class="big-check">✓</span><div><h3>수정본 생성 완료</h3><p>차시별 사례와 수업 실행 상세의 추천 예시를 확인해 보세요.</p></div></div><div class="form-section"><h3><span class="section-number">✓</span> 이번에 반영한 변경</h3>${changes.length ? `<ol class="change-list">${changes.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : '<p class="empty-note">반영된 변경이 없습니다. 왼쪽 탭에서 원본을 확인할 수 있습니다.</p>'}</div>${state.final?.validation?.checked?`<details class="final-validation"><summary>✓ 요청 반영 검토 완료 · ${state.final.validation.checks.length}개 항목</summary>${state.final.validation.checks.map(c=>`<p><b>${esc(c.text)}</b><br>${esc(c.evidenceQuote||teacherReviewText(c.reason))}</p>`).join('')}<p>누락 수정 ${state.final.validation.repairCount}회</p></details>`:''}${renderCaseReferences(state.final?.caseReferences,'수정에 참고한 초등 우수 수업사례')}</div><div class="panel-footer"><button class="text-button" type="button" data-action="back-proposals">← 제안 다시 확인</button><button class="primary" type="button" data-action="download">최종 수정본 PDF 다운로드 ↓</button></div>`;
 }
 
 function render() { state.stage === 1 ? renderIntro() : renderWorkspace(); }

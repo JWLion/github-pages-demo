@@ -1,3 +1,4 @@
+import {executionGuideFixture} from './review_fixture.mjs';
 import {approvedEnrichmentReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -111,7 +112,7 @@ test('final layout issues are disclosed without withholding the generated plan',
   const plan='수업명: 차가운 컵 관찰\n학년: 초등학교 4학년\n도입: 컵을 관찰하고 사실을 기록한다.';
   globalThis.fetch=async(_,options)=>{
     const p=JSON.parse(options.body),data=JSON.parse(p.input);
-    if(p.text.format.name==='final')return output({title:'차가운 컵 관찰',revisedPlan:plan,changeLog:[],sessionExamples:[],studentOpinions:[]});
+    if(p.text.format.name==='final')return output({title:'차가운 컵 관찰',revisedPlan:plan,changeLog:[],executionGuide:executionGuideFixture,sessionExamples:[],studentOpinions:[]});
     if(p.text.format.name==='finalReview'){
       assert.deepEqual(data.students,[]);assert.deepEqual(data.transcript,[]);
       return output({...ok,...approvedEnrichmentReview(data),checks:[],issues:[]});

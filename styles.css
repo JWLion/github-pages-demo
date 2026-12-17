@@ -272,6 +272,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .template-notes ul { margin:0; padding-left:19px; }
 .template-notes li { margin:4px 0; color:#315983; line-height:1.65; }
 .template-notes .template-empty { color:#91a0ae; }
+.template-execution-guide { margin:18px 0; padding:16px; background:#f3f8f5; border:1px solid #cddfd6; border-radius:8px; }
+.template-execution-guide h4 { margin:0 0 10px; color:#245b47; font-size:14px; }
+.template-execution-guide section { margin:16px 0 0; padding-top:14px; border-top:1px solid #cddfd6; }
+.template-execution-guide h5 { margin:0 0 12px; color:#245b47; font-size:13px; }
+.template-execution-guide p { margin:0 0 10px; color:#38485b; line-height:1.7; white-space:pre-wrap; }
 .template-student-opinions { border-top:1px solid #a9bdd4; padding:20px 0 8px; }
 .template-student-opinions h4 { color:#18283b; font-size:13px; margin:0 0 6px; }
 .template-opinion-intro { color:#7b8998; font-size:10px; margin:0 0 13px; }

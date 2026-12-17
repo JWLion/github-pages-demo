@@ -1,3 +1,4 @@
+import {executionGuideFixture} from './review_fixture.mjs';
 import {approvedEnrichmentReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -156,7 +157,7 @@ test('teacher answers reach proposals and final coverage while unanswered questi
     if(name==='final'){
       assert.equal(data.teacherFeedback,feedback);assert.deepEqual(data.checklistReview[0].questions,questions);
       assert.equal(data.approved[0].revision,revision);
-      return output({title:'AI와 환경',revisedPlan,changeLog:[revision],sessionExamples:[],studentOpinions:[],caseReferences:[]});
+      return output({title:'AI와 환경',revisedPlan,changeLog:[revision],executionGuide:executionGuideFixture,sessionExamples:[],studentOpinions:[],caseReferences:[]});
     }
     if(name==='finalReview'){
       assert.ok(data.requirements.some(r=>r.text.includes('유지')));
