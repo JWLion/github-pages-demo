@@ -1,4 +1,4 @@
-import {approvedOutputReview} from './review_fixture.mjs';
+import {approvedOutputReview,approvedEnrichmentReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -80,9 +80,9 @@ test('feedback and discussion use real excerpts; final retrieves the new exempla
       assert.ok(data.lessonCases.length);assert.ok(data.lessonCases.every(s=>s.id&&s.text&&s.location));
       assert.equal(data.approved.length,finalRequests===1?1:0);
       if(data.approved.length){assert.equal(data.approved[0].caseReferences.length,1);assert.equal(data.approved[0].caseReferences[0].file,selected.file);}
-      return output({caseReferences:[],title:'토론',revisedPlan:plan+'\n짝과 근거를 한 가지씩 설명한 다음 모둠에서 질문한다.',changeLog:[],sessionExamples:[],studentOpinions:[]});
+      return output({caseReferences:data.approved.length?[{sourceId:selected.id,sourceQuote:selected.text.slice(0,80),application:'짝과 근거를 말한 뒤 모둠에서 질문한다.',planQuote:'짝과 근거를 한 가지씩 설명한 다음 모둠에서 질문한다.'}]:[],title:'토론',revisedPlan:plan+'\n짝과 근거를 한 가지씩 설명한 다음 모둠에서 질문한다.',changeLog:[],sessionExamples:[],studentOpinions:[]});
     }
-    if(name==='finalReview')return output({approved:true,complete:true,grounded:true,consistent:true,checks:data.requirements.map(r=>({requestId:r.id,status:'reflected',evidenceIds:[data.evidence.find(e=>e.text.includes('짝과 근거를 한 가지씩')).id],reason:'질문 기회 반영'})),issues:[]});
+    if(name==='finalReview')return output({...approvedEnrichmentReview(data),approved:true,complete:true,grounded:true,consistent:true,checks:data.requirements.map(r=>({requestId:r.id,status:'reflected',evidenceIds:[data.evidence.find(e=>e.text.includes('짝과 근거를 한 가지씩')).id],reason:'질문 기회 반영'})),issues:[]});
     if(name==='layout')return output({title:'토론',identity:{schoolLevel:'초등학교'},objectives:[],evaluation:[],flow:[],notes:[]});
     throw Error('Unexpected request '+name);
   };

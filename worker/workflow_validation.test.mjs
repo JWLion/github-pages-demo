@@ -1,4 +1,4 @@
-import {approvedOutputReview} from './review_fixture.mjs';
+import {approvedOutputReview,approvedEnrichmentReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './worker.js';
@@ -52,7 +52,7 @@ test('targeted student responses undergo independent review; persistent repetiti
 test('final plan repairs a missing request and verifies it again before returning',async()=>{
   const original=globalThis.fetch;let writes=0,checks=0;const request='짝과 먼저 의견을 나누는 시간을 추가해 주세요.';
   globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;const p=JSON.parse(options.body),data=JSON.parse(p.input);if(p.text.format.name==='final'){writes++;return output({title:'물 절약',revisedPlan:plan+(writes>1?'\n짝과 먼저 의견을 나누는 시간을 갖는다.':''),changeLog:[request],sessionExamples:[],studentOpinions:[]});}
-    if(p.text.format.name==='finalReview'){checks++;return output({approved:true,complete:true,grounded:true,consistent:true,checks:data.requirements.map(r=>({requestId:r.id,status:writes>1?'reflected':'missing',evidenceIds:writes>1?[data.evidence.find(e=>e.text.includes('짝과 먼저')).id]:[],reason:writes>1?'본문에 반영':'변경 기록에만 있고 본문에는 없음'})),issues:[]});}
+    if(p.text.format.name==='finalReview'){checks++;return output({...approvedEnrichmentReview(data),approved:true,complete:true,grounded:true,consistent:true,checks:data.requirements.map(r=>({requestId:r.id,status:writes>1?'reflected':'missing',evidenceIds:writes>1?[data.evidence.find(e=>e.text.includes('짝과 먼저')).id]:[],reason:writes>1?'본문에 반영':'변경 기록에만 있고 본문에는 없음'})),issues:[]});}
     return output({title:'물 절약',identity:{schoolLevel:'초등학교'},objectives:[],evaluation:[],flow:[],notes:[]});};
   try{const r=await call('final',{plan,context:{},feedback:request,approved:[]});assert.equal(r.status,200);const result=await r.json();assert.equal(writes,2);assert.equal(checks,2);assert.equal(result.validation.repairCount,1);assert.ok(result.validation.checks.every(c=>c.reflected));assert.match(result.revisedPlan,/짝과 먼저/);}finally{globalThis.fetch=original;}
 });
@@ -63,6 +63,6 @@ test('coverage cannot be faked by a change log or fabricated evidence',()=>{
 });
 
 test('unresolved final requests return the last draft and honest coverage after bounded repair',async()=>{
-  const original=globalThis.fetch;let writes=0;globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;const p=JSON.parse(options.body),data=JSON.parse(p.input);if(p.text.format.name==='layout')return output({title:'수업',identity:{},objectives:[],evaluation:[],flow:[],notes:[]});if(p.text.format.name==='final'){writes++;return output({title:'수업',revisedPlan:plan,changeLog:[],sessionExamples:[],studentOpinions:[]});}return output({approved:true,complete:true,grounded:true,consistent:true,checks:data.requirements.map(r=>({requestId:r.id,status:'missing',evidenceIds:[],reason:'반영 안 됨'})),issues:[]});};
+  const original=globalThis.fetch;let writes=0;globalThis.fetch=async(_,options)=>{const reviewed=approvedOutputReview(options);if(reviewed)return reviewed;const p=JSON.parse(options.body),data=JSON.parse(p.input);if(p.text.format.name==='layout')return output({title:'수업',identity:{},objectives:[],evaluation:[],flow:[],notes:[]});if(p.text.format.name==='final'){writes++;return output({title:'수업',revisedPlan:plan,changeLog:[],sessionExamples:[],studentOpinions:[]});}return output({...approvedEnrichmentReview(data),approved:true,complete:true,grounded:true,consistent:true,checks:data.requirements.map(r=>({requestId:r.id,status:'missing',evidenceIds:[],reason:'반영 안 됨'})),issues:[]});};
   try{const r=await call('final',{plan,context:{},feedback:'학생이 서로 질문하는 시간을 추가해 주세요.',approved:[]});assert.equal(r.status,200);const result=await r.json();assert.ok(result.revisedPlan);assert.equal(result.validation.checked,false);assert.equal(result.validation.repairCount,3);assert.ok(result.validation.checks.some(c=>!c.reflected));assert.ok(result.reviewWarnings.length);assert.equal(writes,4);}finally{globalThis.fetch=original;}
 });

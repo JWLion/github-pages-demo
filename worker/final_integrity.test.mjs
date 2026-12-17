@@ -1,3 +1,4 @@
+import {approvedEnrichmentReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './worker.js';
@@ -34,7 +35,7 @@ test('threshold output does not claim passed validation despite per-request chec
       const p=JSON.parse(options.body),data=JSON.parse(p.input);
       if(p.text.format.name==='final'){drafts++;return output({title:'두 컵 관찰',revisedPlan:plan,changeLog:[],sessionExamples:[],studentOpinions:[]});}
       if(p.text.format.name==='layout')return output({title:'수업',identity:{},objectives:[],evaluation:[],flow:[],notes:[]});if(p.text.format.name==='outputReview')return output(accepted);assert.equal(p.text.format.name,'finalReview');reviews++;
-      return output({...verdict,checks:data.requirements.map(r=>({requestId:r.id,status:'reflected',evidenceIds:[data.evidence.find(e=>e.text.includes('40분')).id],reason:verdict.emptyReason?'':'전체 수업 시간 문구가 있음'}))});
+      return output({...verdict,...approvedEnrichmentReview(data),checks:data.requirements.map(r=>({requestId:r.id,status:'reflected',evidenceIds:[data.evidence.find(e=>e.text.includes('40분')).id],reason:verdict.emptyReason?'':'전체 수업 시간 문구가 있음'}))});
     };
     const r=await call('전체 수업 시간 40분을 유지해 주세요.');assert.equal(r.status,200);const body=await r.json();assert.ok(body.revisedPlan);assert.ok(body.formatted);assert.equal(body.validation.checked,false);assert.ok(body.reviewWarnings.length);assert.equal(drafts,4);assert.equal(reviews,4);
   }}finally{globalThis.fetch=old;}

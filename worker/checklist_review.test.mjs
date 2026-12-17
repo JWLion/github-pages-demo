@@ -1,3 +1,4 @@
+import {approvedEnrichmentReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -161,7 +162,7 @@ test('teacher answers reach proposals and final coverage while unanswered questi
       assert.ok(data.requirements.some(r=>r.text.includes('유지')));
       assert.ok(data.requirements.some(r=>r.text.includes('2분')));
       assert.ok(data.requirements.every(r=>!r.text.includes('발표 자료')));
-      return output({...ok,checks:data.requirements.map(r=>({requestId:r.id,status:'reflected',evidenceIds:data.evidence.filter(e=>/소감|2분/.test(e.text)).map(e=>e.id),reason:'원래 발표와 교사가 요청한 짝 대화 시간을 본문에 반영'}))});
+      return output({...ok,...approvedEnrichmentReview(data),checks:data.requirements.map(r=>({requestId:r.id,status:'reflected',evidenceIds:data.evidence.filter(e=>/소감|2분/.test(e.text)).map(e=>e.id),reason:'원래 발표와 교사가 요청한 짝 대화 시간을 본문에 반영'}))});
     }
     if(name==='layout')return output({title:'AI와 환경',identity:{},objectives:[],evaluation:[],flow:[],notes:[]});
     assert.equal(name,'outputReview');return output(ok);

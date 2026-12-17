@@ -1,3 +1,4 @@
+import {approvedEnrichmentReview} from './review_fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -113,7 +114,7 @@ test('final layout issues are disclosed without withholding the generated plan',
     if(p.text.format.name==='final')return output({title:'차가운 컵 관찰',revisedPlan:plan,changeLog:[],sessionExamples:[],studentOpinions:[]});
     if(p.text.format.name==='finalReview'){
       assert.deepEqual(data.students,[]);assert.deepEqual(data.transcript,[]);
-      return output({...ok,checks:[],issues:[]});
+      return output({...ok,...approvedEnrichmentReview(data),checks:[],issues:[]});
     }
     if(p.text.format.name==='layout'){layouts++;return output({title:'차가운 컵 관찰',identity:{},objectives:[],evaluation:[],flow:[],notes:[]});}
     assert.equal(p.text.format.name,'outputReview');assert.equal(data.operation,'layout');

@@ -1,22 +1,9 @@
 import {fallbackLessonTemplate} from './lesson_template.js';
 import {finalReviewNotes} from './final_review.js';
 
+import {remainingPlanLines} from './plan_content.js';
+export {remainingPlanLines} from './plan_content.js';
 const text=value=>String(value??'').trim();
-const normal=value=>text(value).replace(/[\s#*_`|:：\[\]()>•·-]/g,'');
-const strings=value=>typeof value==='string'?[value]:Array.isArray(value)?value.flatMap(strings):value&&typeof value==='object'?Object.values(value).flatMap(strings):[];
-const knownHeadings=new Set(['AIEDAPAI융합수업지도안','기본정보','수업정보','학습목표','수업목표','목표','평가계획','평가','차시별수업흐름','수업흐름','교수학습과정','정교화결과','수업내용','활용할AI디지털도구','단계','차시시간','성취기준','성취수준','상','중','하']);
-export function remainingPlanLines(source,layout){
-  const values=strings(layout).map(normal).filter(Boolean);
-  const covered=value=>{const n=normal(value);return !n||knownHeadings.has(n)||values.some(v=>v.includes(n));};
-  return text(source).split(/\r?\n/).map(line=>line.trim()).filter(line=>{
-    if(!line||/^\s*[|\s:-]+\s*$/.test(line))return false;
-    const content=line.replace(/^#{1,6}\s+/,'').replace(/^[-*•]\s+|^\d+[.)]\s+/,'');
-    if(covered(content))return false;
-    const pair=content.match(/^[^:：]{1,32}[:：]\s*(.+)$/);if(pair&&covered(pair[1]))return false;
-    if(content.includes('|')&&content.split('|').every(covered))return false;
-    return true;
-  });
-}
 const cell=(value,header=false)=>({text:text(value)||' ',...(header?{bold:true,fillColor:'#E7EEF7',color:'#23445E'}:{})});
 const spanning=(value,span,header=false)=>[{...cell(value,header),colSpan:span},...Array.from({length:span-1},()=>({}))];
 const tableLayout={hLineWidth:()=>.5,vLineWidth:()=>.5,hLineColor:()=>'#B9C9DC',vLineColor:()=>'#B9C9DC',paddingLeft:()=>7,paddingRight:()=>7,paddingTop:()=>7,paddingBottom:()=>7};
@@ -67,6 +54,7 @@ export function buildFinalPdf(final){
       {text:[r.file,r.location].filter(Boolean).join(' · '),color:'#52677A',fontSize:8.5,margin:[0,0,0,5]},
       {text:text(r.sourceQuote),margin:[9,0,0,6]});
     if(r.application)content.push({text:'적용 내용: '+r.application,margin:[0,0,0,10]});
+    if(r.planQuote)content.push({text:'반영한 지도안 문구: '+r.planQuote,margin:[0,0,0,10]});
   }}
   return {pageSize:'A4',pageMargins:[36,36,36,40],defaultStyle:{font:'NanumGothic',fontSize:9.5,lineHeight:1.3,color:'#203747'},
     info:{title,subject:'교사 피드백을 반영한 최종 AI 융합수업 지도안',creator:'수업연구실'},content,
