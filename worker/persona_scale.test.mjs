@@ -50,7 +50,7 @@ test('form edits and clearing one student never overwrite another student or pol
   const original=globalThis.FormData;
   globalThis.FormData=class{*[Symbol.iterator](){yield ['subject','과학'];yield ['big-five-a-openness','4'];yield ['big-five-b-openness','2'];}};
   const current={studentPersonas:[{id:'a',name:'김하린',keywords:[],traits:{emotion:'기대함'}},{id:'b',name:'이지우',keywords:[],bigFiveScores:{openness:2}}]};
-  const card=(id,scores)=>({dataset:{personaId:id},querySelector:s=>s==='[data-persona-description]'?{value:'기존 메모'}:null,querySelectorAll:s=>s==='[data-big-five]:checked'?Object.entries(scores).map(([bigFive,value])=>({dataset:{bigFive},value:String(value)})):[]});
+  const card=(id,scores)=>({dataset:{personaId:id},querySelector:s=>s==='[data-persona-description]'?{value:'기존 메모'}:null,querySelectorAll:s=>s==='[data-big-five][data-assigned="true"]'?Object.entries(scores).map(([bigFive,value])=>({dataset:{bigFive},value:String(value)})):[]});
   try{
     const next=readContextForm({querySelectorAll:()=>[card('a',{openness:4}),card('b',{openness:2})]},current);
     assert.deepEqual(next.studentPersonas.map(p=>p.bigFiveScores),[{openness:4},{openness:2}]);

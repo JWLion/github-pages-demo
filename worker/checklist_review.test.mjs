@@ -28,7 +28,9 @@ test('display integrates questions into at most five criteria without declarativ
   const visible=checklistResult(result,anchors);
   assert.equal(visible.findings.length,5);assert.equal(visible.checkedCount,15);assert.equal(visible.findings[0].criterionId,11);
   assert.deepEqual(visible.findings[0].quotes,['평가: 소감을 발표한다.']);assert.deepEqual(visible.findings[0].criterion,CHECKLIST_CRITERIA[10]);
-  const html=renderChecklistPanel({result:visible});assert.match(html,/검토 기준 11/);assert.match(html,/checklist-criterion[\s\S]*checklist-followups[\s\S]*기준 11의 내용을 실제 수업 여건에서 확인하셨나요\?/);assert.match(html,/자동으로 적용되지/);
+  const html=renderChecklistPanel({result:visible});assert.doesNotMatch(html,/검토 기준 11|checklist-criterion/);assert.match(html,/checklist-followups[\s\S]*기준 11의 내용을 실제 수업 여건에서 확인하셨나요\?/);assert.match(html,/자동 적용되지/);
+  assert.match(html,/details data-checklist-id="11" open/);assert.equal((html.match(/<details /g)||[]).length,5);
+  assert.doesNotMatch(renderChecklistPanel({result:visible,expandedIds:[]}),/data-checklist-id="[^"]+" open/);
   assert.match(html,/data-checklist-quote="평가: 소감을 발표한다\."/);
   assert.doesNotMatch(html,/checklist-reason|checklist-kind|기준 11에 대한 확인 기록/);
   const clean={assessments:assessment().assessments.map(r=>({...r,status:'sufficient',questions:[]}))};assert.equal(checklistResult(clean,anchors).findings.length,0);
@@ -48,7 +50,7 @@ test('legacy responses do not restore old judgments and question text is escaped
   delete visible.findings[0].questions;
   visible.findings[1].questions=['<script>alert("test")</script> 확인하셨나요?'];
   const html=renderChecklistPanel({result:visible});
-  assert.match(html,/검토 기준 1/);assert.doesNotMatch(html,/확인 기록이 원문에 없어|<script>/);assert.match(html,/&lt;script&gt;/);
+  assert.doesNotMatch(html,/검토 기준 1|확인 기록이 원문에 없어|<script>/);assert.match(html,/&lt;script&gt;/);
 });
 test('checklist generation repairs invalid evidence before returning independently reviewed findings',async()=>{
   const old=globalThis.fetch;let generations=0,reviews=0;

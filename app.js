@@ -1,4 +1,4 @@
-import {beginActivity,showMessage,showReviewNotice,BACK_NAVIGATION_MESSAGE} from './ui_feedback.js';
+import {beginActivity,showMessage,BACK_NAVIGATION_MESSAGE} from './ui_feedback.js';
 import { fallbackLessonTemplate, renderLessonTemplate } from './lesson_template.js';
 import { readContextForm, renderContextStage } from './context_stage.js';
 import { renderProposalStage } from './proposal_stage.js';
@@ -23,6 +23,8 @@ const icons = {
 
 import {PERSONA_KEYWORDS as personaKeywords} from './persona_keywords.js';
 import {buildLessonScenes} from './lesson_scenes.js';
+import {renderSimulationBoard} from './simulation_view.js';
+import {BIG_FIVE_LEVELS} from './persona_big_five.js';
 import {emptyChecklist,renderChecklistPanel} from './checklist_stage.js';
 import {formattedQuoteRange} from './plan_highlight.js';
 
@@ -31,27 +33,28 @@ const state = {
   context: { studentPersonas:defaultStudentPersonas() }, teacher: null, students: [],
   transcript: [], feedback: '', feedbackTranscript: '', summary: '', proposals: [], decisions: {}, final: null,
   discussions:{}, selectedProposalId:'', discussionDrafts:{}, pendingRevision:{},pendingRevisionReferences:{}, discussionBusy:false,
-  scenes:[],sceneIndex:0,targetStudentIds:[],chatMode:'',chatDraft:'',checklist:emptyChecklist(),
+  scenes:[],sceneIndex:0,sceneScripts:{},sceneMemories:{},targetStudentIds:[],chatMode:'',chatDraft:'',checklist:emptyChecklist(),
   demoSample:false,planBasics:{values:{},evidence:[]}
 };
 
 const playback = {
   playing: false, inFlight: false, pumping: false, controller: null,
   pendingDirection: '', manualRequested: false, speed: 1, lastTurnAt: 0,
-  mode:'observe', guidance:'', intervention:null, targets:[], skipWhenReady:false
+  mode:'observe', guidance:'', intervention:null, targets:[]
 };
 const voice = { recognition:null, stream:null, chunks:[], discard:false, processing:false, status:'마이크로 녹음한 음성은 AI에서 전사하고, 원문 근거만 항목으로 정리합니다.' };
 let accessCode = '';
 const contextAssistant = createContextAssistant({api,getContext:()=>state.context,setContext:value=>{state.context={...value,studentPersonas:ensureChallengingPersona(value.studentPersonas)};},render:()=>{if(state.stage===2){rerenderPreservingScroll();const messages=document.querySelector('.context-messages');if(messages)messages.scrollTop=messages.scrollHeight;}},toast,blobBase64});
 const speedSteps = [0.5, 0.8, 1.0, 1.2, 1.5];
-const lessonOpening=createLessonOpening({api,onError:message=>toast(message),getPayload:()=>({plan:state.plan,context:state.context,teacher:state.teacher,point:activePoint()}),onChange:()=>{
+const lessonOpening=createLessonOpening({api,getPayload:()=>({plan:state.plan,context:state.context,teacher:state.teacher,point:activePoint()}),onChange:()=>{
   if(state.stage!==3)return;
   const slot=document.querySelector('#lesson-opening-slot');if(slot)slot.innerHTML=lessonOpening.markup();updatePlaybackUi();
-  if(playback.skipWhenReady&&lessonOpening.state.script&&!lessonOpening.state.completed){
-    const sceneId=activePoint().id;
-    queueMicrotask(()=>{if(state.stage===3&&activePoint().id===sceneId&&playback.skipWhenReady){playback.skipWhenReady=false;lessonOpening.skip();}});
-  }
-},onPause:()=>{playback.playing=false;updatePlaybackUi();},onReady:()=>{if(state.stage===3)toast('음성 수업이 모두 준비됐습니다.',false);},onComplete:script=>{if(state.stage!==3)return;state.transcript.push({speaker:'주교사',role:'teacher',kind:'opening',sceneId:activePoint().id,text:script,meta:lessonOpening.state.skipped?'대본으로 수업 검토':'1~3분 가상 수업'});if(playback.playing||playback.manualRequested)void pumpSimulation();}});
+},onPause:()=>{playback.playing=false;updatePlaybackUi();},onComplete:script=>{
+  if(state.stage!==3)return;
+  state.sceneScripts[activePoint().id]=script;
+  state.transcript.push({speaker:'주교사',role:'teacher',kind:'opening',sceneId:activePoint().id,text:script,meta:'선택한 구간의 수업 대본'});
+  if(playback.playing||playback.manualRequested)void pumpSimulation();
+}});
 
 const stageLabels = { 2: '수업 맥락', 3: '시뮬레이션', 4: '교사 피드백', 5: 'AI 제안 확인', 6: 'AI 융합수업 지도안 완성' };
 
@@ -65,7 +68,7 @@ async function api(route, data = {}, signal) {
   const base = API_BASE_URL.replace(/\/$/, '');
   if (base.includes('YOUR-WORKER')) throw new Error('config.js에 배포한 Worker 주소를 먼저 입력해 주세요.');
   if (!accessCode || accessCode.length < 16) throw new Error('팀 접속 코드를 입력해 주세요.');
-  const finish=beginActivity();
+  const finish=route==='lesson-opening'||route==='simulate'?()=>{}:beginActivity();
   try {
   const response = await fetch(`${base}/api/${route}`, {
     method:route === 'health' ? 'GET' : 'POST', signal,
@@ -74,14 +77,14 @@ async function api(route, data = {}, signal) {
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw Object.assign(new Error(String(result.error || `API 요청 실패 (HTTP ${response.status})`).replace(/Open\s*AI\b/gi,'AI')),{retryable:result.retryable===true||response.status>=500||response.status===429,issues:result.issues||[]});
-  if(result.reviewWarnings?.length)showReviewNotice(result.reviewWarnings);
   return result;
   } finally {finish();}
 }
 
 async function apiStream(route, data, onTurn, signal) {
   const base = API_BASE_URL.replace(/\/$/, '');
-  let finish=beginActivity();
+  // Student reactions use the inline status; never interrupt observation with an overlay.
+  const finish=()=>{};
   try {
   const response = await fetch(`${base}/api/${route}`, {
     method:'POST', signal,
@@ -105,7 +108,7 @@ async function apiStream(route, data, onTurn, signal) {
       if (!line) continue;
       const event = JSON.parse(line.slice(6));
       if (event.type === 'error') throw new Error(event.error || '시뮬레이션을 진행하지 못했습니다.');
-      if (event.type === 'turn') {finish();if(event.turn.reviewWarnings?.length)showReviewNotice(event.turn.reviewWarnings);await onTurn(event.turn);finish=beginActivity();}
+      if (event.type === 'turn') await onTurn(event.turn);
       if (event.type === 'done') finish();
     }
     if (done) break;
@@ -125,7 +128,7 @@ function brand() {
 }
 
 function renderIntro() {
-  app.innerHTML = `<div class="app-shell">${brand()}<main class="intro"><div class="eyebrow">STATIC LESSON DESIGN DEMO</div><div class="intro-grid"><section><h1>수업 전에,<br><em>학생의 반응을</em><br>미리 만나보세요.</h1><p class="intro-copy">예시 AI 융합수업 지도안 또는 TXT·MD 문서로 학생 반응 탐색 흐름을 체험해 보세요. 교사의 수업 방식과 피드백을 반영해 AI 융합수업 지도안을 함께 다듬습니다.</p><div class="intro-chips"><span>교사 페르소나</span><span>다양한 학생 관점</span><span>수정 전후 비교</span></div></section><section class="upload-card"><div class="upload-card-head"><div><div class="step-kicker">STEP 01 · 시작하기</div><h2>AI 융합수업 지도안 초안 업로드</h2><p>가지고 있는 AI 융합수업 지도안에서 수업 탐색을 시작합니다.</p></div><div class="doc-icon">${icons.file}</div></div><div class="dropzone" id="dropzone"><div class="upload-graphic">${icons.upload}</div><strong>파일을 이곳에 끌어다 놓으세요</strong><small>PDF, Word(DOCX), TXT, MD · 최대 8MB</small><label class="file-label" for="file-input">파일 선택하기</label><input type="file" id="file-input" accept=".pdf,.docx,.txt,.md" hidden></div>${state.file ? `<div class="selected-file"><span>📄 ${esc(state.file.name)} · ${(state.file.size / 1024).toFixed(0)}KB</span><button type="button" data-action="remove-file">삭제</button></div>` : ''}<button type="button" class="primary" data-action="upload" ${state.file ? '' : 'disabled'}>초안 업로드하고 계속하기 →</button><p class="upload-note">TXT·MD는 브라우저에서 읽습니다. PDF·DOCX는 내용을 분석하지 않고 예시 AI 융합수업 지도안으로 체험합니다. 입력 내용은 서버로 전송되지 않고 새로고침하면 사라집니다.</p></section></div><div class="flow-teaser"><article><span class="flow-no">01</span><div><b>맥락을 더하고</b><p>환경, 학생 특성, 교사의 수업 방식을 입력합니다.</p></div></article><article><span class="flow-no">02</span><div><b>반응을 탐색하고</b><p>원본의 수업 장면별로 가상 학생의 반응을 살펴봅니다.</p></div></article><article><span class="flow-no">03</span><div><b>AI 융합수업 지도안을 발전시킵니다</b><p>교사가 승인한 제안으로 수정본을 만듭니다.</p></div></article></div></main></div>`;
+  app.innerHTML = `<div class="app-shell">${brand()}<main class="intro"><div class="eyebrow">STATIC LESSON DESIGN DEMO</div><div class="intro-grid"><section><h1>수업 전에,<br><em>학생의 반응을</em><br>미리 만나보세요.</h1><p class="intro-copy">예시 AI 융합수업 지도안 또는 TXT·MD 문서로 학생 반응 탐색 흐름을 체험해 보세요. 교사의 수업 방식과 피드백을 반영해 AI 융합수업 지도안을 함께 다듬습니다.</p><div class="intro-chips"><span>교사 페르소나</span><span>다양한 학생 관점</span><span>수정 전후 비교</span></div></section><section class="upload-card"><div class="upload-card-head"><div><div class="step-kicker">STEP 01 · 시작하기</div><h2>AI 융합수업 지도안 초안 업로드</h2><p>가지고 있는 AI 융합수업 지도안에서 수업 탐색을 시작합니다.</p></div><div class="doc-icon">${icons.file}</div></div><div class="dropzone" id="dropzone"><div class="upload-graphic">${icons.upload}</div><strong>파일을 이곳에 끌어다 놓으세요</strong><small>PDF, Word(DOCX), TXT, MD · 최대 8MB</small><label class="file-label" for="file-input">파일 선택하기</label><input type="file" id="file-input" accept=".pdf,.docx,.txt,.md" hidden></div>${state.file ? `<div class="selected-file"><span>📄 ${esc(state.file.name)} · ${(state.file.size / 1024).toFixed(0)}KB</span><button type="button" data-action="remove-file">삭제</button></div>` : ''}<button type="button" class="primary next-step" data-action="upload" ${state.file ? '' : 'disabled'}>초안 업로드하고 계속하기 →</button><p class="upload-note">TXT·MD는 브라우저에서 읽습니다. PDF·DOCX는 내용을 분석하지 않고 예시 AI 융합수업 지도안으로 체험합니다. 입력 내용은 서버로 전송되지 않고 새로고침하면 사라집니다.</p></section></div><div class="flow-teaser"><article><span class="flow-no">01</span><div><b>맥락을 더하고</b><p>환경, 학생 특성, 교사의 수업 방식을 입력합니다.</p></div></article><article><span class="flow-no">02</span><div><b>반응을 탐색하고</b><p>원본의 수업 장면별로 가상 학생의 반응을 살펴봅니다.</p></div></article><article><span class="flow-no">03</span><div><b>AI 융합수업 지도안을 발전시킵니다</b><p>교사가 승인한 제안으로 수정본을 만듭니다.</p></div></article></div></main></div>`;
   document.querySelector('[data-action="upload"]').insertAdjacentHTML('afterend', '<button type="button" class="secondary demo-sample-button" data-action="sample">예시 AI 융합수업 지도안으로 바로 체험하기</button>');
   document.querySelector('.upload-card-head p').insertAdjacentHTML('afterend','<p class="aiedap-guide"><a href="https://www.aiedap.or.kr" target="_blank" rel="noopener noreferrer">https://www.aiedap.or.kr</a> &gt; 마이페이지 &gt; 나의 수업 보관함에 생성된 AI 융합수업 지도안 PDF 활용</p>');
   document.querySelector('.eyebrow').textContent = '초등교사를 위한 AI 수업연구실';
@@ -160,6 +163,10 @@ function stageContent() {
 }
 
 function renderWorkspace() {
+  if(state.stage===3){
+    app.innerHTML=`<div class="app-shell">${brand()}<main class="workspace simulation-workspace"><div class="workspace-top"><div><h1 class="workspace-title">${esc(state.filename||'AI 융합수업 지도안')}</h1><p class="workspace-sub">STEP 03 · 선택한 수업 구간의 대본과 학생 반응을 살펴보세요.</p></div>${renderSteps()}</div>${simulationStage()}</main></div>`;
+    updatePlaybackUi();return;
+  }
   if(state.stage===2){
     app.innerHTML=`<div class="app-shell">${brand()}<main class="workspace context-workspace"><div class="workspace-top"><div><h1 class="workspace-title">${esc(state.filename||'AI 융합수업 지도안')}</h1><p class="workspace-sub">수업 맥락을 한 항목씩 확인해 주세요.</p></div>${renderSteps()}</div><section class="panel context-stage-panel" aria-label="진행 중인 단계">${stageContent()}</section></main></div>`;
     return;
@@ -170,10 +177,6 @@ function renderWorkspace() {
   document.querySelector('.plan-panel .panel-header').insertAdjacentHTML('beforeend', `<div class="plan-view-controls"><button type="button" data-action="mode-formatted" class="${state.planMode === 'formatted' ? 'active' : ''}">정리된 보기</button><button type="button" data-action="mode-raw" class="${state.planMode === 'raw' ? 'active' : ''}">추출 텍스트</button>${state.originalPdfUrl && !showingAfter ? `<button type="button" data-action="mode-pdf" class="${state.planMode === 'pdf' ? 'active' : ''}">원본 PDF</button>` : ''}</div>`);
   const originalBadge = document.querySelector('.plan-panel .panel-header > small');
   if (originalBadge) originalBadge.textContent = 'AI 융합수업 지도안 보기';
-  if (state.stage === 3) {
-    document.querySelector('.stage-desc').textContent = '수업을 듣거나 대본으로 확인한 뒤 학생 반응을 살펴보세요. 다음 교사 피드백 단계에서 원본의 체크리스트 검토를 확인합니다.';
-    document.querySelector('.chat-settings span:last-child').textContent = '가상 학생 반응은 실제 학생의 예측이 아닙니다.';
-  }
   if (state.stage === 4) {
     document.querySelector('.stage-desc').textContent = '시뮬레이션에서 관찰한 반응과 AI 융합수업 지도안에서 바꾸고 싶은 점을 글이나 음성으로 남겨주세요. 음성은 AI가 전사한 뒤 원문에서 확인된 내용만 항목으로 정리합니다.';
     document.querySelector('.voice-card-head p').textContent = '녹음이 끝나면 AI가 전사하고 편집 가능한 항목으로 정리합니다.';
@@ -295,10 +298,17 @@ function showPersonaProfile(id){
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
 }
 function startScene(index,reset=false){
+  if(!Number.isInteger(index)||!state.scenes[index])return;
+  if(!reset&&activePoint().id)state.sceneMemories[activePoint().id]=state.students.map(s=>structuredClone(s.simulationState));
   stopPlayback(true);lessonOpening.reset();state.sceneIndex=index;state.targetStudentIds=[];
   state.chatMode='';state.chatDraft='';
-  if(reset){state.transcript=[];state.students.forEach(s=>{s.simulationState={knowledge:[],emotion:s.traits?.emotion||'',memory:''};});}
-  playback.lastTurnAt=0;playback.pendingDirection='';state.stage=3;playback.playing=true;render();void lessonOpening.resume();
+  if(reset){state.transcript=[];state.sceneScripts={};state.sceneMemories={};}
+  state.students.forEach((s,i)=>{s.simulationState=structuredClone(state.sceneMemories[activePoint().id]?.[i]||{knowledge:[],emotion:s.traits?.emotion||'',memory:''});});
+  playback.lastTurnAt=0;playback.pendingDirection='';state.stage=3;playback.playing=true;
+  const cached=state.sceneScripts[activePoint().id];
+  if(cached)lessonOpening.restore(cached);
+  render();
+  if(cached)void pumpSimulation();else void lessonOpening.resume();
 }
 async function reviewChecklist(){
   const review=state.checklist;if(review.busy||review.result)return;
@@ -327,15 +337,12 @@ function updateInterventionControls() {
   if(slot)slot.innerHTML=interventionControls();
 }
 function simulationStage() {
-  const point=activePoint(),last=state.sceneIndex>=state.scenes.length-1;
-  return `<div class="stage-scroll simulation-scroll"><div class="stage-overline">STEP 03 · SIMULATION</div><h2 class="stage-heading">학생들은 어떻게 반응할까요?</h2><p class="stage-desc">수업 또는 대본을 확인한 뒤 학생들의 반응을 살펴보세요. 다음 교사 피드백 단계에서 원본의 체크리스트 검토를 확인합니다.</p><div class="focus-card"><div class="label">수업 장면 ${state.sceneIndex+1} / ${state.scenes.length}</div><strong>${esc(point.title)}</strong><p>${esc(point.quote)}</p></div><div id="lesson-opening-slot">${lessonOpening.markup()}</div><div class="transcript" aria-live="polite">${sceneTranscript().filter(t=>t.kind!=='opening').map(turnMarkup).join('')}</div></div>
-  <div class="chat-box simulation-chat"><div class="chat-head"><div><h3>마스터 채팅</h3><p class="master-instruction">반응을 더 보고 싶은 사람과 어떤 점이 궁금한지 자유롭게 입력해보세요.</p><p class="master-intervention-hint"><strong>학생들의 반응에 대해서 실제로 유저가 개입하면 어떤 반응을 보일지도 확인해볼 수 있습니다</strong></p></div><div class="chat-controls"><div class="speed-control"><label for="chat-speed">대화 속도 <output id="speed-value">${playback.speed.toFixed(1)}×</output></label><input type="range" id="chat-speed" min="0" max="4" step="1" value="${speedSteps.indexOf(playback.speed)}" aria-label="대화 속도"><div class="speed-ticks">${speedSteps.map(v=>`<span>${v.toFixed(1)}</span>`).join('')}</div></div><button type="button" class="play-control ${playback.playing?'playing':''}" data-action="toggle-play" aria-pressed="${playback.playing}">${playback.playing?'■ 정지':'▶ 재생'}</button></div></div>
-  <p class="chat-example">예: “사전지식이 적은 학생의 반응을 더 자세히 보여줘”</p><div class="chat-settings"><span id="simulation-status" role="status"></span><span>검증을 거친 가상 학생 반응입니다.</span></div><div id="student-targets">${studentTargets()}</div><div class="chat-row"><input class="chat-input" id="direction" aria-label="시뮬레이션 추가 요청" aria-describedby="intervention-mode-help" maxlength="1200" value="${esc(state.chatDraft)}" placeholder="학생에게 할 말이나 대화의 방향을 입력하세요"></div><div id="intervention-controls">${interventionControls()}</div></div>
-  <div class="panel-footer"><button class="text-button" data-action="back-context">← 맥락 수정</button><div class="simulation-next-actions"><button class="secondary" data-action="next-scene" ${last?'disabled':''}>${last?'마지막 장면':'다음 장면 →'}</button><button class="primary inline" data-action="to-feedback">교사 피드백 →</button></div></div>`;
+  const controls=`<div class="chat-controls"><div class="speed-control"><label for="chat-speed">대화 속도 <output id="speed-value">${playback.speed.toFixed(1)}×</output></label><input type="range" id="chat-speed" min="0" max="4" step="1" value="${speedSteps.indexOf(playback.speed)}" aria-label="대화 속도"><div class="speed-ticks">${speedSteps.map(v=>`<span>${v.toFixed(1)}</span>`).join('')}</div></div><button type="button" class="play-control" data-action="toggle-play" aria-pressed="${playback.playing}">${playback.playing?'■ 정지':'▶ 재생'}</button></div>`;
+  return renderSimulationBoard({scenes:state.scenes,sceneIndex:state.sceneIndex,plan:state.plan,layout:state.formattedBefore,script:lessonOpening.markup(),turns:sceneTranscript().filter(t=>t.kind!=='opening').map(turnMarkup).join(''),controls,targets:studentTargets(),intervention:interventionControls(),draft:state.chatDraft});
 }
 
 function feedbackStage() {
-  return `<div class="stage-scroll"><div class="stage-overline">STEP 04 · TEACHER FEEDBACK</div><h2 class="stage-heading">교사의 판단을 남겨주세요</h2><p class="stage-desc">시뮬레이션에서 인상 깊었던 반응과 AI 융합수업 지도안에서 바꾸고 싶은 점을 글이나 음성으로 남겨주세요. 이 내용은 다음 단계에서 별도로 보여주고 최종안에 반영합니다.</p>${renderChecklistPanel(state.checklist)}<div class="feedback-prompt"><b>생각을 정리할 때 참고해 보세요</b><p>· 어떤 학생 반응이 예상과 달랐나요?</p><p>· 설명, 활동 지시, 참여 방식 중 어디를 바꾸고 싶나요?</p><p>· 현재 AI 융합수업 지도안에서 꼭 유지하고 싶은 부분은 무엇인가요?</p></div><div class="voice-card"><div class="voice-card-head"><div><h3>음성으로 피드백 남기기</h3><p>AI가 녹음을 전사하고 편집 가능한 항목으로 정리합니다.</p></div><button type="button" class="voice-button ${voice.recognition ? 'recording' : ''}" data-action="toggle-voice" ${voice.processing ? 'disabled' : ''}>${voice.recognition ? '■ 음성 입력 종료' : '🎙 음성 입력 시작'}</button></div><p class="voice-status" id="voice-status" role="status" aria-live="polite">${esc(voice.status)}</p><p class="voice-privacy">녹음은 전사를 위해 AI에 전송됩니다. 이 앱은 녹음 파일을 저장하지 않습니다.</p></div>${state.feedbackTranscript ? `<details class="transcript-review"><summary>음성 전사 원문 확인</summary><p>${esc(state.feedbackTranscript)}</p></details>` : ''}<div class="field"><label for="feedback">교사 피드백 · 직접 수정 가능</label><textarea id="feedback" class="feedback-area" placeholder="직접 입력하거나 음성 녹음으로 초안을 만든 뒤 자유롭게 고쳐 주세요.">${esc(state.feedback)}</textarea><div class="field-help">이 편집창의 최종 내용이 다음 단계와 최종안에 반영됩니다.</div></div></div><div class="panel-footer"><button class="text-button" type="button" data-action="back-simulation" >← 학생 반응 다시 보기</button><button class="primary" type="button" data-action="make-proposals" ${voice.recognition || voice.processing ? 'disabled' : ''}>AI 수정안 확인하기 →</button></div>`;
+  return `<div class="stage-scroll"><div class="stage-overline">STEP 04 · TEACHER FEEDBACK</div><h2 class="stage-heading">교사의 판단을 남겨주세요</h2><p class="stage-desc">시뮬레이션에서 인상 깊었던 반응과 AI 융합수업 지도안에서 바꾸고 싶은 점을 글이나 음성으로 남겨주세요. 이 내용은 다음 단계에서 별도로 보여주고 최종안에 반영합니다.</p>${renderChecklistPanel(state.checklist)}<div class="feedback-prompt"><b>생각을 정리할 때 참고해 보세요</b><p>· 어떤 학생 반응이 예상과 달랐나요?</p><p>· 설명, 활동 지시, 참여 방식 중 어디를 바꾸고 싶나요?</p><p>· 현재 AI 융합수업 지도안에서 꼭 유지하고 싶은 부분은 무엇인가요?</p></div><div class="voice-card"><div class="voice-card-head"><div><h3>음성으로 피드백 남기기</h3><p>AI가 녹음을 전사하고 편집 가능한 항목으로 정리합니다.</p></div><button type="button" class="voice-button ${voice.recognition ? 'recording' : ''}" data-action="toggle-voice" ${voice.processing ? 'disabled' : ''}>${voice.recognition ? '■ 음성 입력 종료' : '🎙 음성 입력 시작'}</button></div><p class="voice-status" id="voice-status" role="status" aria-live="polite">${esc(voice.status)}</p><p class="voice-privacy">녹음은 전사를 위해 AI에 전송됩니다. 이 앱은 녹음 파일을 저장하지 않습니다.</p></div>${state.feedbackTranscript ? `<details class="transcript-review"><summary>음성 전사 원문 확인</summary><p>${esc(state.feedbackTranscript)}</p></details>` : ''}<div class="field"><label for="feedback">교사 피드백 · 직접 수정 가능</label><textarea id="feedback" class="feedback-area" placeholder="직접 입력하거나 음성 녹음으로 초안을 만든 뒤 자유롭게 고쳐 주세요.">${esc(state.feedback)}</textarea><div class="field-help">이 편집창의 최종 내용이 다음 단계와 최종안에 반영됩니다.</div></div></div><div class="panel-footer"><button class="text-button" type="button" data-action="back-simulation" >← 학생 반응 다시 보기</button><button class="primary next-step" type="button" data-action="make-proposals" ${voice.recognition || voice.processing ? 'disabled' : ''}>AI 수정안 확인하기 →</button></div>`;
 }
 
 function finalStage() {
@@ -421,7 +428,7 @@ function updatePlaybackUi() {
     button.setAttribute('aria-pressed', String(playback.playing||playback.inFlight));
   }
   const status = document.querySelector('#simulation-status');
-  if (status) status.textContent = !lessonOpening.state.completed ? (playback.skipWhenReady?'개입을 받았습니다. 대본 검증이 끝나면 음성을 건너뛰고 바로 반응합니다.':lessonOpening.state.phase==='preparing'?'주교사의 대본과 음성을 준비 중입니다':lessonOpening.state.phase==='playing'?'주교사 음성 수업 중 · 완료 후 반응 시작':'주교사 음성 수업을 재생해 주세요') : playback.inFlight ? '개입 대상과 대화 문맥·반복 여부를 검토 중입니다' : playback.manualRequested?'선택한 학생의 반응을 준비합니다' : playback.playing ? (playback.mode==='guide'?'제시한 방향으로 가상교사와 학생의 대화가 이어집니다':'재생 중 · AI 대화가 이어집니다') : playback.mode==='direct'?'직접 대화 · 선생님의 다음 입력을 기다립니다':'일시정지 상태입니다';
+  if (status) status.textContent = !lessonOpening.state.completed ? (lessonOpening.state.phase==='preparing'?'선택한 구간의 수업 대본을 준비 중입니다':lessonOpening.state.error?'대본 준비를 다시 시도해 주세요':'대본 준비를 재개하려면 재생을 눌러주세요') : playback.inFlight ? '학생의 반응을 만들고 대화 문맥을 확인하고 있습니다…' : playback.manualRequested?'선택한 학생의 반응을 준비합니다' : playback.playing ? (playback.mode==='guide'?'제시한 방향으로 대화가 이어집니다':'학생 대화를 관찰하고 있습니다') : playback.mode==='direct'?'직접 대화 · 선생님의 다음 입력을 기다립니다':'일시정지 상태입니다';
   const next = document.querySelector('[data-action="next-scene"]');
   if (next) next.disabled = state.sceneIndex>=state.scenes.length-1;
 }
@@ -432,8 +439,9 @@ function appendTurn(turn) {
   if(turn.role==='student'&&turn.simulationState){const student=state.students.find(s=>s.id===turn.studentId);if(student)student.simulationState=turn.simulationState;}
   quietLog('simulation_turn', { pointId:activePoint().id, turn });
   const list = document.querySelector('.transcript');
-  const scroll = document.querySelector('.stage-scroll');
-  if (!list || !scroll) return;
+  const scroll = list;
+  if (!list) return;
+  list.querySelector('.dialogue-placeholder')?.remove();
   const nearBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 260;
   list.insertAdjacentHTML('beforeend', turnMarkup(turn));
   const firstReaction=turn.role==='student'&&sceneTranscript().filter(t=>t.role==='student').length===1;
@@ -462,7 +470,7 @@ async function runSimulationCycle(direction = '') {
       transcript:sceneTranscript().filter(t=>t.kind!=='opening').slice(-36),direction,
       interactionMode:playback.mode,intervention:playback.intervention,
       questionHistory:sceneTranscript().filter(t=>t.kind!=='opening'&&(t.role!=='user'||t.mode==='direct')).flatMap(t=>t.text.match(/[^.!?\n]*[?？]/g)||[]).slice(-160),
-      opening:{script:lessonOpening.state.script,completed:lessonOpening.state.completed,skipped:lessonOpening.state.skipped}
+      opening:{script:lessonOpening.state.script,completed:lessonOpening.state.completed}
     }, async turn => {
       const remaining = playback.lastTurnAt ? Math.max(0, 1100 / playback.speed - (Date.now() - playback.lastTurnAt)) : 0;
       await waitForPace(remaining, controller.signal);
@@ -504,7 +512,7 @@ async function pumpSimulation() {
 function stopPlayback(clearDirection = false) {
   playback.playing = false;
   playback.manualRequested = false;
-  playback.pendingDirection='';playback.skipWhenReady=false;
+  playback.pendingDirection='';
   if (clearDirection) {playback.mode='observe';playback.guidance='';playback.intervention=null;playback.targets=[];}
   playback.controller?.abort();playback.controller=null;playback.inFlight=false;
   lessonOpening.pause();
@@ -542,8 +550,7 @@ function sendDirection() {
   state.chatDraft='';state.chatMode='';updateInterventionControls();
   updatePlaybackUi();
   if(lessonOpening.state.completed)void pumpSimulation();
-  else if(lessonOpening.state.script)lessonOpening.skip();
-  else {playback.skipWhenReady=true;void lessonOpening.resume();}
+  else void lessonOpening.resume();
 }
 
 function updateVoiceUi() {
@@ -697,6 +704,13 @@ async function download() {
   finally{pdfDownloading=false;stop();}
 }
 
+function selectBigFiveSlider(input){
+  if(!input.matches('input[type="range"][data-big-five]'))return;
+  input.dataset.assigned='true';
+  const value=Number(input.value),label=`${value}점 · ${BIG_FIVE_LEVELS[value-1]}`;
+  input.setAttribute('aria-valuetext',label);
+  input.closest('.big-five-row').querySelector('output').textContent=label;
+}
 function invalidateContextReview(){
   contextAssistant.state.reviewed=false;
   const checkbox=document.querySelector('#context-reviewed');if(checkbox)checkbox.checked=false;
@@ -719,6 +733,7 @@ app.addEventListener('change', event => {
 });
 
 app.addEventListener('input', event => {
+  selectBigFiveSlider(event.target);
   if(event.target.id==='direction'){
     state.chatDraft=event.target.value;
     const send=document.querySelector('[data-action="send-intervention"]');
@@ -740,6 +755,10 @@ app.addEventListener('submit', event => {
   if (event.target.id === 'context-form') { event.preventDefault(); submitContext(event.target); }
 });
 
+app.addEventListener('toggle',event=>{
+  if(event.target.matches('details[data-checklist-id]'))state.checklist.expandedIds=[...app.querySelectorAll('details[data-checklist-id][open]')].map(el=>el.dataset.checklistId);
+},true);
+
 app.addEventListener('keydown', event => {
   if (event.target.id === 'direction' && event.key === 'Enter' && !event.isComposing) {
     event.preventDefault(); sendDirection();
@@ -750,6 +769,9 @@ app.addEventListener('keydown', event => {
 });
 
 app.addEventListener('click', event => {
+  if(event.target.matches('input[type="range"][data-big-five]')){
+    selectBigFiveSlider(event.target);state.context=readContextForm(event.target.form,state.context);invalidateContextReview();
+  }
   const decision = event.target.closest('[data-decision]');
   if (decision) { state.decisions[decision.dataset.id].status = decision.dataset.decision; quietLog('proposal_decision', { proposalId:decision.dataset.id, decision:decision.dataset.decision, text:state.decisions[decision.dataset.id].text }); rerenderPreservingScroll(); return; }
   const action = event.target.closest('[data-action]')?.dataset.action;
@@ -798,7 +820,8 @@ app.addEventListener('click', event => {
   else if (action === 'back-context') { stopPlayback(true); state.stage = 2; render(); }
   else if (action === 'toggle-play') { quietLog(playback.playing ? 'simulation_paused' : 'simulation_resumed', { pointId:activePoint().id, transcriptLength:state.transcript.length }); playback.playing || playback.inFlight || lessonOpening.state.phase==='preparing' ? stopPlayback() : startPlayback(); }
   else if (action === 'next-scene') { if(state.sceneIndex<state.scenes.length-1)startScene(state.sceneIndex+1); }
-  else if(action==='skip-lesson'){playback.playing=true;lessonOpening.skip();}
+  else if(action==='select-scene'){const index=Number(event.target.closest('[data-index]').dataset.index);if(index!==state.sceneIndex)startScene(index);}
+  else if(action==='retry-script'){playback.playing=true;void lessonOpening.resume();}
   else if(action==='review-checklist')void reviewChecklist();
   else if (action === 'select-direct' || action === 'select-guide') {
     state.chatMode=action==='select-direct'?'direct':'guide';updateInterventionControls();
@@ -831,6 +854,7 @@ render();
  document.addEventListener('click',event=>{
   const target=event.target.closest('[data-target-student]');if(target){const id=target.dataset.targetStudent;state.targetStudentIds=id==='all'?[]:state.targetStudentIds.includes(id)?state.targetStudentIds.filter(s=>s!==id):[...state.targetStudentIds,id];document.querySelector('#student-targets').innerHTML=studentTargets();}
   const quote=event.target.closest('[data-checklist-quote]');if(quote){
+    state.checklist.expandedIds=[...app.querySelectorAll('details[data-checklist-id][open]')].map(el=>el.dataset.checklistId);
     const scrollTop=document.querySelector('.stage-scroll')?.scrollTop||0;
     state.checklist.quote=quote.dataset.checklistQuote;
     state.planMode='formatted';render();

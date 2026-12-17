@@ -288,7 +288,7 @@ async function simulate(env, body, emit, signal) {
   const students=targets.length?allStudents.filter(s=>targets.includes(s.id)):allStudents;
   if(plan.length<30||!body.point||!body.teacher||!students.length)throw Error('시뮬레이션할 지점과 학생을 선택해 주세요.');
   const previous=Array.isArray(body.transcript)?body.transcript.slice(-36):[];
-  if(!body.opening?.completed||String(body.opening.script||'').trim().length<100)throw Error('검증된 수업 대본을 준비한 뒤 음성을 듣거나 학생 반응 바로 보기를 눌러 주세요.');
+  if(!body.opening?.completed||String(body.opening.script||'').trim().length<100)throw Error('선택한 구간의 수업 대본이 준비된 뒤 학생 대화를 시작할 수 있습니다.');
   const lessonScript=limit(body.opening.script,6000),direction=limit(body.direction,1200),turns=[];
   const mode=['direct','guide'].includes(body.interactionMode)?body.interactionMode:'observe';
   if(mode==='direct'&&(!direction||!body.intervention?.id))throw Error('직접 대화할 내용을 입력해 주세요. 학생은 선생님의 새 입력에 답합니다.');

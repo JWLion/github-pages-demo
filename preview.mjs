@@ -33,6 +33,7 @@ const assets = new Map([
   ['/persona_big_five.js', 'text/javascript; charset=utf-8'],
   ['/persona_identity.js', 'text/javascript; charset=utf-8'],
   ['/lesson_scenes.js', 'text/javascript; charset=utf-8'],
+  ['/simulation_view.js', 'text/javascript; charset=utf-8'],
   ['/checklist_stage.js', 'text/javascript; charset=utf-8'],
   ['/plan_highlight.js', 'text/javascript; charset=utf-8'],
   ['/proposal_stage.js', 'text/javascript; charset=utf-8']
