@@ -1,5 +1,5 @@
 import {scopedContextResult} from './context_sections.js';
-import {mergeContextPatch} from './context_assistant.js';
+import {mergeContextPatch,CONTEXT_FIELDS} from './context_assistant.js';
 import {PERSONA_CRITERIA} from './persona_profile.js';
 
 export function createContextAssistant({api,getContext,setContext,render,toast,blobBase64}) {
@@ -74,5 +74,14 @@ export function createContextAssistant({api,getContext,setContext,render,toast,b
       timer=setTimeout(()=>stop(),180000);render();
     } catch(error){stop(true);state.busy=false;render();toast(error.name==='NotAllowedError'?'마이크 권한을 허용해 주세요.':error.message);}
   }
-  return {state,audio,record,stop,selectSection,askPersona:id=>{if(state.busy||state.recording)return;selectSection('students',true);state.focusPersonaId=id;void analyze('');},send:()=>{if(state.draft.trim())void analyze(state.draft.trim());},toggle:()=>{state.open=!state.open;render();}};
+  function send(){
+    if(state.busy||state.recording)return;
+    // Teacher voice mode shares the original two fields instead of a second draft box.
+    const fields=state.activeSection==='teacher'?['teachingStyle','teacherPriorities']:[];
+    const context=getContext();
+    const message=state.draft.trim()||fields.filter(key=>String(context[key]||'').trim()).map(key=>`${CONTEXT_FIELDS[key]}: ${String(context[key]).trim()}`).join('\n');
+    if(message)return analyze(message);
+    if(fields.length)toast('평소 수업 방식이나 지키고 싶은 원칙을 입력하거나 말로 답해 주세요.');
+  }
+  return {state,audio,record,stop,selectSection,askPersona:id=>{if(state.busy||state.recording)return;selectSection('students',true);state.focusPersonaId=id;void analyze('');},send,toggle:()=>{if(state.busy||state.recording)return;state.open=!state.open;render();}};
 }

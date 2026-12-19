@@ -385,6 +385,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .context-section .assistant-heading h4 { margin:0; color:#22694e; }
 .context-section .context-messages:empty { display:none; }
 .context-section .context-messages { max-height:210px; }
+.context-section .context-assistant-inline { background:transparent; border:0; border-top:1px solid #d5e5dc; border-radius:0; padding:16px 0 0; margin:0; }
+.context-inline-help { margin:0 0 12px; color:#48715d; font-size:12px; line-height:1.65; }
+.context-inline-status { margin:0 0 12px; color:#246b50; font-weight:700; font-size:13px; }
+.context-assistant-inline .context-questions { margin-top:16px; }
+.context-voice-button[aria-pressed="true"] { background:#e5f2eb; border-color:#43876b; }
 .context-section .persona-editor { background:#fbfcfb; }
 .error-dialog { border:0; border-radius:22px; padding:30px; width:min(480px,calc(100vw - 40px)); box-shadow:0 24px 90px #142f3340; color:#243e34; }
 .error-dialog::backdrop { background:#183a3759; backdrop-filter:blur(3px); }
@@ -494,6 +499,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .review-label { color:#2d7152; font-size:11px; font-weight:800; margin-bottom:8px; }
 .teacher-feedback-text { white-space:pre-wrap; overflow-wrap:anywhere; color:#344f3d; font-size:12px; line-height:1.75; }
 .ai-label { padding-top:2px; }
+.ai-proposal-review { margin:24px 0 12px; padding:18px; border:1px solid #bdd7c8; border-radius:12px; background:#f4faf6; }
+.ai-proposal-review h3 { margin:0 0 12px; color:#265e47; font-size:15px; }
+.ai-review-question { font-weight:700; color:#244c3c; line-height:1.8; }
+.ai-proposal-review label { display:block; font-size:13px; font-weight:700; margin:16px 0 8px; }
+.ai-proposal-review textarea { width:100%; min-height:110px; padding:12px; font:inherit; font-size:14px; line-height:1.7; resize:vertical; border:1px solid #c8dbcf; border-radius:8px; }
+.ai-review-locations q { display:block; margin-top:6px; font-size:12px; font-weight:400; }
 .proposal.selected-proposal { border-color:#72a985; box-shadow:0 0 0 2px #e7f3e9; }
 .proposal-top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:7px; }
 .discuss-pick { border:1px solid #b5d3bd; background:#f3faf5; color:#2b7350; border-radius:7px; padding:6px 8px; font-size:10px; font-weight:800; }

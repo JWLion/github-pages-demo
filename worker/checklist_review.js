@@ -1,4 +1,5 @@
 import {CHECKLIST_CRITERIA,CHECKLIST_SOURCE} from './checklist_catalog.js';
+import {AI_REVIEW_TOPICS} from '../proposal_review.js';
 export {CHECKLIST_CRITERIA,CHECKLIST_SOURCE};
 const statuses=['sufficient','needs_revision','needs_confirmation','not_applicable'];
 // These questions ask about real-world verification, not the writing quality.
@@ -53,7 +54,9 @@ export function checklistResult(result,anchors,{allowUnverified=false}={}){
     ...r,questions:(Array.isArray(r.questions)?r.questions:[]).filter(q=>typeof q==='string'&&q.trim()).slice(0,2).map(q=>q.trim()),criterion:CHECKLIST_CRITERIA.find(c=>c.id===r.criterionId),
     quotes:[...new Set(r.sourceIds||[])].map(id=>anchors.find(a=>a.id===id)?.text).filter(Boolean).slice(0,2)
   }));
-  return {findings,checkedCount:rows.length,source:CHECKLIST_SOURCE,verification:{checked:!allowUnverified,thresholdReached:allowUnverified}};
+  // Retain relevant source locations even when they fall outside the five main findings.
+  const aiReviewLocations=rows.filter(r=>AI_REVIEW_TOPICS[r.criterionId]&&['needs_revision','needs_confirmation'].includes(r.status)).sort((a,b)=>b.priority-a.priority||a.criterionId-b.criterionId).flatMap(r=>[...new Set(r.sourceIds||[])].map(id=>anchors.find(a=>a.id===id)).filter(Boolean).map(anchor=>({criterionId:r.criterionId,status:r.status,quote:anchor.text})));
+  return {findings,aiReviewLocations,checkedCount:rows.length,source:CHECKLIST_SOURCE,verification:{checked:!allowUnverified,thresholdReached:allowUnverified}};
 }
 // Advisory context only: helps resolve “검토 기준 7을 반영” without treating
 // every AI finding as an approved teacher request. Source quotes stay exact.

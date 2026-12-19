@@ -1,3 +1,4 @@
+import {buildLessonProgression,LESSON_PROGRESS_INSTRUCTION,LESSON_PROGRESS_REVIEW_INSTRUCTION} from './lesson_progression.js';
 import {CONTEXT_SECTIONS,scopedContextResult} from '../context_sections.js';
 import { groundDraftLayout } from './source_grounding.js';
 import {preservePlanContent} from '../plan_content.js';
@@ -375,13 +376,14 @@ async function handleRoute(env, route, body, signal) {
   if(route==='lesson-opening'){
     if(!body.point||!body.teacher)throw Error('시뮬레이션할 지점을 먼저 선택해 주세요.');
     const evidence=teachingEvidence(plan,context,body.point);
+    const learningProgression=buildLessonProgression(plan,body.layout,body.point,body.sceneScripts);
     let previousIssues=body.previousIssues||[];
     for(let attempt=0;attempt<MAX_GENERATION_ATTEMPTS;attempt++){
-    const result=await agent(env,'lessonOpening','주교사의 1~3분 한국어 가상 수업 대본입니다. 600~1,600자 정도로 선택한 evidence.sceneQuote에 해당하는 한 장면만 예를 들어 가르치세요. 전체 수업을 요약하지 마세요. 원본 목표·내용과 교사 말투·원칙을 지키세요. 대본 작성 전 evidence의 사용 가능한 도구와 환경을 먼저 확인하세요. allowedTools에 없는 기기나 자료, 실제로 주어지지 않은 화면·데이터를 사용 중이라고 말하지 마세요. 미지정 환경은 말과 생각 나누기로 진행하고 가상의 예시는 예라고 밝히세요. 학생·다른 교사 대사를 만들지 마세요. 특정 시간에 맞춰 문장을 늘리지 말고 읽을 문장만 script로 반환하세요. 이전 검증 지적이 있으면 반영하세요.',{plan,context,teacher:body.teacher,point:body.point,evidence,previousIssues},4200,signal);
+    const result=await agent(env,'lessonOpening','주교사의 1~3분 한국어 가상 수업 대본입니다. 600~1,600자 정도로 선택한 evidence.sceneQuote에 해당하는 한 장면만 예를 들어 가르치세요. 전체 수업을 요약하지 마세요. 원본 목표·내용과 교사 말투·원칙을 지키세요. 대본 작성 전 evidence의 사용 가능한 도구와 환경을 먼저 확인하세요. allowedTools에 없는 기기나 자료, 실제로 주어지지 않은 화면·데이터를 사용 중이라고 말하지 마세요. 미지정 환경은 말과 생각 나누기로 진행하고 가상의 예시는 예라고 밝히세요. 학생·다른 교사 대사를 만들지 마세요. 특정 시간에 맞춰 문장을 늘리지 말고 읽을 문장만 script로 반환하세요. 이전 검증 지적이 있으면 반영하세요.'+LESSON_PROGRESS_INSTRUCTION,{plan,context,teacher:body.teacher,point:body.point,evidence,learningProgression,previousIssues},4200,signal);
     const script=String(result.script||'').trim();
     const issues=unsupportedTools(script,evidence).map(t=>`사용 가능한 근거가 없는 도구: ${t}`);
     if(script.length<350||script.length>2100)issues.push('대본을 1~3분 분량의 600~1,600자 정도로 정리하세요.');
-    const review=await agent(env,'lessonReview','독립적인 수업 대본 검증 에이전트입니다. 평가 대상은 script이며 전체 지도안을 개선하려는 검토가 아닙니다. evidence.sceneQuote에 해당하는 장면을 설명하는지, 없는 도구·화면·실험·데이터를 사용 중이라고 꾸미지 않았는지, 교사가 입력한 기기·인터넷 제약을 지켰는지 검사하세요. 예라고 밝힌 상상 예시와 대답을 기다리는 발문은 허용합니다. 실제로 없던 학생 대답·활동 결과를 이미 발생한 사실로 만들거나 미지정 자원을 확보했다고 말하면 거부하세요. issues에는 script의 구체적인 문제 문구와 위반한 근거만 적으세요. 다른 차시나 아직 진행하지 않은 단계에 대한 요구, 더 좋은 수업 방법, 임의의 시간 배분 제안으로 거부하지 마세요. 1~3분의 발췌 수업이므로 전체 차시의 목표·활동·평가를 모두 설명할 필요가 없습니다. 문제가 없으면 approved=true와 issues=[]입니다.',{plan,context,evidence,script},1600,signal);
+    const review=await agent(env,'lessonReview','독립적인 수업 대본 검증 에이전트입니다. 평가 대상은 script이며 전체 지도안을 개선하려는 검토가 아닙니다. evidence.sceneQuote에 해당하는 장면을 설명하는지, 없는 도구·화면·실험·데이터를 사용 중이라고 꾸미지 않았는지, 교사가 입력한 기기·인터넷 제약을 지켰는지 검사하세요. 예라고 밝힌 상상 예시와 대답을 기다리는 발문은 허용합니다. 실제로 없던 학생 대답·활동 결과를 이미 발생한 사실로 만들거나 미지정 자원을 확보했다고 말하면 거부하세요. issues에는 script의 구체적인 문제 문구와 위반한 근거만 적으세요. 다른 차시나 아직 진행하지 않은 단계에 대한 요구, 더 좋은 수업 방법, 임의의 시간 배분 제안으로 거부하지 마세요. 1~3분의 발췌 수업이므로 전체 차시의 목표·활동·평가를 모두 설명할 필요가 없습니다. 문제가 없으면 approved=true와 issues=[]입니다.'+LESSON_PROGRESS_REVIEW_INSTRUCTION,{plan,context,evidence,learningProgression,script},1600,signal);
     if(review.approved!==true||!Array.isArray(review.issues)||review.issues.length||issues.length){previousIssues=[...issues,...(review.issues||[])];if(!previousIssues.length)previousIssues=['대본 검증 결과가 완성되지 않았습니다.'];if(attempt<MAX_GENERATION_ATTEMPTS-1)continue;if(script.length<100)throw validationError('수업 대본',previousIssues);noteReviewFallback(env,{operation:'수업 대본',issues:previousIssues});}
     return {script,validated:true,validationNote:'지도안 내용과 입력한 수업 환경에 대조했습니다.',targetSeconds:120};
     }

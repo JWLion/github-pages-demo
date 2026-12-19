@@ -1,4 +1,11 @@
 const compact=v=>String(v||'').replace(/\s/g,'');
+export function storeSceneScript(scenes,sceneId,scripts,script){
+  const index=scenes.findIndex(s=>s.id===sceneId);
+  const invalidated=index>=0&&scripts[sceneId]!==script?scenes.slice(index+1).map(s=>s.id):[];
+  const next={...scripts,[sceneId]:script};
+  for(const id of invalidated)delete next[id];
+  return {scripts:next,invalidated};
+}
 export function buildLessonScenes(plan,layout,points=[]){
   const source=compact(plan),scenes=[];
   for(const [i,session] of (layout?.flow||[]).entries())for(const [j,step] of (session.steps||[]).entries()){

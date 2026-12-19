@@ -25,6 +25,57 @@ test('section filters keep only relevant fields and student patches',()=>{
     assert.equal(scoped.personaUpdates.length,section==='students'?1:0);
   }
 });
+
+test('teacher voice mode keeps the original questions above the controls without a duplicate answer box',()=>{
+  const state={activeSection:'teacher',open:true,messages:[],changes:[],questions:[]};
+  const context={teachingStyle:'학생의 답을 기다립니다.',teacherPriorities:'모든 학생이 참여합니다.',studentPersonas:[]};
+  const html=renderContextStage(context,[],state);
+  assert.equal((html.match(/id="teachingStyle"/g)||[]).length,1);
+  assert.equal((html.match(/id="teacherPriorities"/g)||[]).length,1);
+  assert.doesNotMatch(html,/말로 함께 채우기|id="context-message"|교사 페르소나 설정에 대한 답변/);
+  assert.ok(html.indexOf('id="teachingStyle"')<html.indexOf('data-action="context-record"'));
+  assert.ok(html.indexOf('id="teacherPriorities"')<html.indexOf('data-action="context-send"'));
+  assert.match(html,/학생의 답을 기다립니다/);assert.match(html,/모든 학생이 참여합니다/);
+  assert.match(html,/음성모드 끄기/);
+  const recording=renderContextStage(context,[],{...state,recording:true});
+  assert.match(recording,/data-action="context-record" >■ 녹음 종료/);
+  assert.match(recording,/data-action="context-send" disabled/);
+  const closed=renderContextStage(context,[],{...state,open:false});
+  assert.match(closed,/id="teachingStyle"/);assert.doesNotMatch(closed,/data-action="context-send"/);
+});
+
+test('teacher auto-fill submits the original fields and keeps unrelated context unchanged',async()=>{
+  let context={teachingStyle:'질문한 뒤 기다립니다.',teacherPriorities:'모두의 참여를 존중합니다.',grade:'4학년',studentPersonas:[{id:'a',name:'김하린'}]};
+  const requests=[],notices=[];
+  const assistant=createContextAssistant({getContext:()=>context,setContext:c=>context=c,render:()=>{},toast:m=>notices.push(m),api:async(route,body)=>{
+    requests.push(body);return {reply:'정리했습니다.',updates:[{field:'teachingStyle',value:'질문 후 학생이 생각할 시간을 줍니다.'},{field:'grade',value:'6학년'}],questions:['어떤 말투로 격려하시나요?'],verification:{checked:true}};
+  }});
+  assistant.selectSection('teacher',true);await assistant.send();
+  assert.equal(requests[0].section,'teacher');
+  assert.equal(requests[0].message,'평소 수업 방식과 말투: 질문한 뒤 기다립니다.\n수업에서 지키고 싶은 원칙: 모두의 참여를 존중합니다.');
+  assert.equal(context.teachingStyle,'질문 후 학생이 생각할 시간을 줍니다.');
+  assert.equal(context.teacherPriorities,'모두의 참여를 존중합니다.');assert.equal(context.grade,'4학년');
+  context.teacherPriorities='실수해도 다시 도전하도록 격려합니다.';
+  await assistant.send();assert.equal(requests[1].history[0].text,requests[0].message);
+  assert.match(requests[1].message,/다시 도전/);assert.equal(assistant.state.questionRounds,2);
+  context={studentPersonas:[]};await assistant.send();assert.equal(requests.length,2);assert.equal(notices.length,1);
+});
+
+test('teacher voice transcription fills the existing fields and can be edited before sending again',async()=>{
+  let context={teacherPriorities:'실수를 존중합니다.',classSize:'24명',studentPersonas:[]};const routes=[];
+  const transcript='짧은 질문을 하고 답할 시간을 충분히 줍니다.';
+  const assistant=createContextAssistant({getContext:()=>context,setContext:c=>context=c,render:()=>{},toast:()=>{},blobBase64:async()=> 'test-audio',api:async(route,body)=>{
+    routes.push(route);if(route==='context-transcribe')return {transcript};
+    assert.equal(body.section,'teacher');assert.equal(body.message,transcript);
+    return {reply:'수업 방식에 반영했습니다.',updates:[{field:'teachingStyle',value:transcript}],questions:[],verification:{checked:true}};
+  }});
+  assistant.selectSection('teacher',true);
+  await assistant.audio(new Blob(['test'],{type:'audio/webm'}));
+  assert.deepEqual(routes,['context-transcribe','context-assist']);assert.equal(context.teachingStyle,transcript);
+  assert.equal(context.teacherPriorities,'실수를 존중합니다.');assert.equal(context.classSize,'24명');
+  assert.equal(assistant.state.transcript,transcript);assert.equal(assistant.state.busy,false);
+  assistant.toggle();assert.equal(assistant.state.open,false);assert.equal(context.teachingStyle,transcript);
+});
 test('section conversations and input values survive switching, with three question rounds total',async()=>{
   let context={resources:'칠판',studentPersonas:[{id:'a',name:'김하린'}]};const requests=[];
   const assistant=createContextAssistant({getContext:()=>context,setContext:c=>context=c,render:()=>{},toast:()=>{},api:async(route,body)=>{

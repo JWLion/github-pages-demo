@@ -41,7 +41,8 @@ const assets = new Map([
   ['/feedback_voice.js', 'text/javascript; charset=utf-8'],
   ['/final_review.js', 'text/javascript; charset=utf-8'],
   ['/plan_highlight.js', 'text/javascript; charset=utf-8'],
-  ['/proposal_stage.js', 'text/javascript; charset=utf-8']
+  ['/proposal_stage.js', 'text/javascript; charset=utf-8'],
+  ['/proposal_review.js', 'text/javascript; charset=utf-8']
 ]);
 for (const name of await readdir(path.join(root,'Rag')).catch(()=>[])) {
   if (name.toLowerCase().endsWith('.pdf')) assets.set(`/Rag/${name}`, 'application/pdf');

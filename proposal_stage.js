@@ -1,5 +1,6 @@
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
 import {renderCaseReferences} from './case_sources.js';
+import {renderAiProposalReview} from './proposal_review.js';
 
 export function renderProposalStage(state) {
   const selectedId = state.selectedProposalId || state.proposals[0]?.id || '';
@@ -26,6 +27,7 @@ export function renderProposalStage(state) {
         ${decision.status === 'revise' ? `<textarea data-revision="${esc(proposal.id)}" aria-label="${esc(proposal.title)} 수정 내용" placeholder="반영할 내용을 직접 고쳐 적어주세요">${esc(decision.text || proposal.revision)}</textarea>` : ''}
       </article>`;
     }).join('')}
+    ${renderAiProposalReview(state)}
   </div>
   ${selected?`<section class="proposal-discussion" aria-label="제안 내용 토론하기">
     <div class="discussion-heading"><div><h3>제안 내용 토론하기</h3><p>${selected ? `선택한 제안 · ${esc(selected.title)}` : '위에서 제안을 선택해 주세요.'}</p></div><span>AI와 구체화</span></div>

@@ -2,6 +2,7 @@ import {beginActivity,showMessage,BACK_NAVIGATION_MESSAGE} from './ui_feedback.j
 import { fallbackLessonTemplate, renderLessonTemplate } from './lesson_template.js';
 import { readContextForm, renderContextStage } from './context_stage.js';
 import { renderProposalStage } from './proposal_stage.js';
+import {feedbackWithAiReview} from './proposal_review.js';
 import { SAMPLE_PLAN, SAMPLE_LAYOUT } from './sample_plan.js';
 import { API_BASE_URL } from './config.js';
 import {createContextAssistant} from './context_controller.js';
@@ -22,7 +23,7 @@ const icons = {
 };
 
 import {PERSONA_KEYWORDS as personaKeywords} from './persona_keywords.js';
-import {buildLessonScenes} from './lesson_scenes.js';
+import {buildLessonScenes,storeSceneScript} from './lesson_scenes.js';
 import {renderSimulationBoard} from './simulation_view.js';
 import {BIG_FIVE_LEVELS} from './persona_big_five.js';
 import {emptyChecklist,renderChecklistPanel} from './checklist_stage.js';
@@ -35,7 +36,7 @@ const state = {
   stage: 1, file: null, filename: '', plan: '', formattedBefore: null, originalPdfUrl:'', planMode: 'formatted', view: 'before',
   context: { studentPersonas:defaultStudentPersonas() }, teacher: null, students: [],
   transcript: [], feedback: '', feedbackNotes: '', feedbackTranscript: '', summary: '', proposals: [], decisions: {}, final: null,
-  discussions:{}, selectedProposalId:'', discussionDrafts:{}, pendingRevision:{},pendingRevisionReferences:{}, discussionBusy:false,
+  discussions:{}, selectedProposalId:'', discussionDrafts:{}, pendingRevision:{},pendingRevisionReferences:{}, discussionBusy:false,proposalReviewFeedback:'',proposalReviewQuote:'',
   scenes:[],sceneIndex:0,sceneScripts:{},sceneMemories:{},targetStudentIds:[],chatMode:'',chatDraft:'',checklist:emptyChecklist(),
   demoSample:false,planBasics:{values:{},evidence:[]}
 };
@@ -59,12 +60,15 @@ const voice=feedbackVoice.state;
 let accessCode = '';
 const contextAssistant = createContextAssistant({api,getContext:()=>state.context,setContext:value=>{state.context={...value,studentPersonas:ensureChallengingPersona(value.studentPersonas)};},render:()=>{if(state.stage===2){rerenderPreservingScroll();const messages=document.querySelector('.context-messages');if(messages)messages.scrollTop=messages.scrollHeight;}},toast,blobBase64});
 const speedSteps = [0.5, 0.8, 1.0, 1.2, 1.5];
-const lessonOpening=createLessonOpening({api,getPayload:()=>({plan:state.plan,context:state.context,teacher:state.teacher,point:activePoint()}),onChange:()=>{
+const lessonOpening=createLessonOpening({api,getPayload:()=>({plan:state.plan,layout:state.formattedBefore,context:state.context,teacher:state.teacher,point:activePoint(),sceneScripts:state.sceneScripts}),onChange:()=>{
   if(state.stage!==3)return;
   const slot=document.querySelector('#lesson-opening-slot');if(slot)slot.innerHTML=lessonOpening.markup();updatePlaybackUi();
 },onPause:()=>{playback.playing=false;updatePlaybackUi();},onComplete:script=>{
   if(state.stage!==3)return;
-  state.sceneScripts[activePoint().id]=script;
+  const saved=storeSceneScript(state.scenes,activePoint().id,state.sceneScripts,script);
+  state.sceneScripts=saved.scripts;
+  for(const id of saved.invalidated)delete state.sceneMemories[id];
+  state.transcript=state.transcript.filter(t=>!saved.invalidated.includes(t.sceneId)&&!(t.kind==='opening'&&t.sceneId===activePoint().id));
   state.transcript.push({speaker:'주교사',role:'teacher',kind:'opening',sceneId:activePoint().id,text:script,meta:'선택한 구간의 수업 대본'});
   if(playback.playing||playback.manualRequested)void pumpSimulation();
 }});
@@ -228,7 +232,7 @@ function renderPlanText() {
   const showingAfter = state.stage === 6 && state.view === 'after';
   const content = showingAfter ? (state.final?.revisedPlan || '') : state.plan;
   const title = showingAfter ? (state.final?.title || '수정된 AI 융합수업 지도안') : (state.filename || 'AI 융합수업 지도안 초안');
-  const quote = !showingAfter ? state.stage===3?activePoint().quote:state.stage===4?state.checklist.quote:'' : '';
+  const quote = !showingAfter ? state.stage===3?activePoint().quote:state.stage===4?state.checklist.quote:state.stage===5?state.proposalReviewQuote:'' : '';
   const layout = showingAfter ? state.final?.formatted : state.formattedBefore;
   const paper = document.querySelector('.paper');
   const paperTitle = document.querySelector('.paper h3');
@@ -270,7 +274,7 @@ function renderPlanText() {
   paper.classList.add('template-view');
   node.classList.remove('raw-content');
   const display = layout?.identity ? layout : fallbackLessonTemplate(showingAfter ? (state.final?.corePlan || content) : content, showingAfter ? title : '');
-  node.innerHTML = renderLessonTemplate(display, value => highlighted(value, quote, state.stage===4), showingAfter ? {
+  node.innerHTML = renderLessonTemplate(display, value => highlighted(value, quote, state.stage===4||state.stage===5), showingAfter ? {
     sessionExamples:state.final?.sessionExamples || [],
     executionGuide:state.final?.executionGuide || [],
     studentOpinions:state.final?.studentOpinions || []
@@ -285,7 +289,7 @@ function turnMarkup(turn) {
   const keywords = keywordText.split(' · ').map(value => value.trim()).filter(Boolean);
   const tag = turn.role === 'student' ? `${keywords.slice(0, 3).map(value => `<span class="persona-tag">${esc(value)}</span>`).join('')}${keywords.length > 3 ? `<span class="persona-tag" title="${esc(keywordText)}">+${keywords.length - 3}</span>` : ''}` : `<span class="persona-tag">${esc(turn.subject ? turn.subject+' · 교과융합' : '주교사 · 나')}</span>`;
   const sources = turn.sources?.length ? `<details class="curriculum-sources"><summary>참고한 교육과정 ${turn.sources.length}개</summary>${turn.sources.map(s=>`<p><a href="./Rag/${encodeURIComponent(s.file)}#page=${Number(s.page)}" target="_blank" rel="noopener"><b>${esc(s.file)} · PDF ${Number(s.page)}쪽${s.ocr?' · 스캔 전사':''}</b></a><br>${esc(s.text)}</p>`).join('')}</details>` : '';
-  return `<div class="turn ${esc(turn.role)}"><div class="avatar">${turn.role === 'teacher' ? 'T' : esc(String(turn.speaker || '?')[0])}</div><div class="turn-inner"><div class="turn-name">${esc(turn.speaker)} <span class="role-label">· ${turn.role === 'teacher' ? '교사' : '학생'}</span>${tag}${turn.role==='student'?`<button class="turn-profile" type="button" data-action="show-persona-profile" data-id="${esc(turn.studentId)}">프로필</button>`:''}</div><div class="bubble">${esc(turn.text)}</div><div class="signal">${turn.role === 'teacher' ? '수업 의도' : '관찰 신호'} · ${esc(turn.meta)}</div>${turn.validation?`<small class="validated-turn">${turn.reviewWarnings?.length?'△':'✓'} ${esc(turn.validation)}</small>`:""}${sources}</div></div>`;
+  return `<div class="turn ${esc(turn.role)}"><div class="avatar">${turn.role === 'teacher' ? 'T' : esc(String(turn.speaker || '?')[0])}</div><div class="turn-inner"><div class="turn-name">${esc(turn.speaker)} <span class="role-label">· ${turn.role === 'teacher' ? '교사' : '학생'}</span>${tag}${turn.role==='student'?`<button class="turn-profile" type="button" data-action="show-persona-profile" data-id="${esc(turn.studentId)}">프로필</button>`:''}</div><div class="bubble">${esc(turn.text)}</div><div class="signal">${turn.role === 'teacher' ? '수업 의도' : '관찰 신호'} · ${esc(turn.meta)}</div>${sources}</div></div>`;
 }
 
 function activePoint(){return state.scenes[state.sceneIndex]||{};}
@@ -641,8 +645,9 @@ async function makeFinal() {
   if (approved.some(p => !p.revision?.trim())) return toast('수정 후 반영할 내용을 입력해 주세요.');
   const stop = loading('AI 융합수업 지도안을 수정하고 있어요', '승인 내용과 교사 요청의 누락을 검증하고, 필요한 부분을 수정합니다.');
   try {
-    await logEvent('final_requested', { approved, feedback:state.feedback });
-    state.final = await api('final', { plan:state.plan, layout:state.formattedBefore, context:state.context, teacher:state.teacher, students:state.students, transcript:state.transcript,checklistReview:state.checklist.result?.findings,feedback:state.feedback,approved });
+    const feedback=feedbackWithAiReview(state);
+    await logEvent('final_requested', { approved, feedback });
+    state.final = await api('final', { plan:state.plan, layout:state.formattedBefore, context:state.context, teacher:state.teacher, students:state.students, transcript:state.transcript,checklistReview:state.checklist.result?.findings,feedback,approved });
     await logEvent('final_generated', { title:state.final.title, revisedPlan:state.final.revisedPlan, changeLog:state.final.changeLog, sessionExamples:state.final.sessionExamples, studentOpinions:state.final.studentOpinions });
     state.view = 'after'; state.stage = 6; render();
   } catch (error) { toast(error.message); }
@@ -696,10 +701,12 @@ app.addEventListener('input', event => {
     if(send)send.disabled=!state.chatMode||!state.chatDraft.trim();
   }
   if (event.target.id === 'context-message') contextAssistant.state.draft=event.target.value;
+  if (['teachingStyle','teacherPriorities'].includes(event.target.id)) contextAssistant.state.draft='';
   if (event.target.id === 'access-code') accessCode = event.target.value.trim();
   if (event.target.id === 'feedback') {state.feedbackNotes=event.target.value;state.checklist.allClear=false;}
   if(event.target.hasAttribute('data-point-feedback'))setPointFeedback(state.checklist,event.target.dataset.pointFeedback,{text:event.target.value});
   if(event.target.id==='feedback'||event.target.hasAttribute('data-point-feedback')){const check=document.querySelector('#feedback-all-clear');if(check)check.checked=false;}
+  if (event.target.id === 'ai-review-feedback') state.proposalReviewFeedback=event.target.value;
   if (event.target.id === 'proposal-question') state.discussionDrafts[state.selectedProposalId] = event.target.value;
   if (event.target.dataset.revision) state.decisions[event.target.dataset.revision].text = event.target.value;
   if (event.target.id === 'chat-speed') {
@@ -738,7 +745,7 @@ app.addEventListener('click', event => {
   if(['back-context','back-simulation','back-feedback','back-proposals'].includes(action)&&!confirm(BACK_NAVIGATION_MESSAGE))return;
   quietLog('button_clicked', { action });
   if (action === 'home' || action === 'new') { event.preventDefault(); if (state.stage > 1 && !confirm(BACK_NAVIGATION_MESSAGE)) return; stopPlayback(true); feedbackVoice.stop(true); location.reload(); }
-  else if (action === 'context-section' || action === 'context-voice') {contextAssistant.selectSection(event.target.closest('[data-section]').dataset.section,action==='context-voice');}
+  else if (action === 'context-section' || action === 'context-voice') {const section=event.target.closest('[data-section]').dataset.section;if(action==='context-voice'&&section==='teacher'&&contextAssistant.state.activeSection===section&&contextAssistant.state.open)contextAssistant.toggle();else contextAssistant.selectSection(section,action==='context-voice');}
   else if (action === 'context-open') contextAssistant.toggle();
   else if (action === 'context-send') contextAssistant.send();
   else if (action === 'context-record') void contextAssistant.record();
@@ -817,6 +824,12 @@ render();
 
  document.addEventListener('click',event=>{
   const target=event.target.closest('[data-target-student]');if(target){const id=target.dataset.targetStudent;state.targetStudentIds=id==='all'?[]:state.targetStudentIds.includes(id)?state.targetStudentIds.filter(s=>s!==id):[...state.targetStudentIds,id];document.querySelector('#student-targets').innerHTML=studentTargets();}
+  const aiQuote=event.target.closest('[data-ai-review-quote]');if(aiQuote){
+    if(state.stage!==5||!state.plan.includes(aiQuote.dataset.aiReviewQuote))return;
+    const scrollTop=document.querySelector('.stage-scroll')?.scrollTop||0;
+    state.proposalReviewQuote=aiQuote.dataset.aiReviewQuote;state.planMode='formatted';render();
+    const panel=document.querySelector('.stage-scroll');if(panel)panel.scrollTop=scrollTop;
+  }
   const quote=event.target.closest('[data-checklist-quote]');if(quote){
     state.checklist.expandedIds=[...app.querySelectorAll('details[data-checklist-id][open]')].map(el=>el.dataset.checklistId);
     const scrollTop=document.querySelector('.stage-scroll')?.scrollTop||0;
